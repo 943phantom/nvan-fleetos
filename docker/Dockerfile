@@ -167,8 +167,11 @@ RUN chmod -R 755 /fleetbase/api/storage
 # Set permissions for deploy script
 RUN chmod +x /fleetbase/api/deploy.sh
 
-# Install go-crond
-RUN curl -L https://github.com/webdevops/go-crond/releases/download/23.12.0/go-crond.linux.amd64 > /usr/local/bin/go-crond && chmod +x /usr/local/bin/go-crond
+# Install go-crond (supports both amd64 and arm64 for Oracle Ampere A1)
+ARG TARGETARCH
+RUN ARCH="${TARGETARCH:-amd64}" \
+  && curl -fsSL "https://github.com/webdevops/go-crond/releases/download/23.12.0/go-crond.linux.${ARCH}" -o /usr/local/bin/go-crond \
+  && chmod +x /usr/local/bin/go-crond
 COPY docker/crontab ./crontab
 RUN chmod 0600 ./crontab
 

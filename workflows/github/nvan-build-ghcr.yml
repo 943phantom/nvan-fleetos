@@ -1,0 +1,88 @@
+name: NVAN FleetOS Multi-Arch Build & Verify (GHCR)
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      push_images:
+        description: 'Push multi-arch images to ghcr.io'
+        type: boolean
+        default: true
+
+concurrency:
+  group: nvan-ghcr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  verify-infra:
+    name: Verify Chapter 1 Config & Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Package Linker Tests
+        run: node --test scripts/package-linker.test.mjs
+
+      - name: Validate Bootstrap Shell Syntax
+        run: bash -n infra/oracle/bootstrap.sh
+
+      - name: Validate Docker Compose Config
+        run: |
+          cp infra/oracle/.env.oracle.example .env
+          cp api/.env.example api/.env
+          docker compose -f docker-compose.yml -f docker-compose.oracle.yml config --quiet
+
+  build-and-push:
+    name: Build & Push Multi-Arch Images (amd64 + arm64)
+    needs: verify-infra
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up QEMU (ARM64 Emulation)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bake and Push NVAN FleetOS Images
+        uses: docker/bake-action@v5
+        with:
+          push: ${{ github.event.inputs.push_images != 'false' }}
+          targets: nvan-ghcr
+          files: |
+            ./docker-bake.hcl
+          set: |
+            *.cache-from=type=gha
+            *.cache-to=type=gha,mode=max

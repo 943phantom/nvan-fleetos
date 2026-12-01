@@ -1,0 +1,104 @@
+# NVAN FleetOS — Oracle Cloud Always Free (Ampere A1 ARM64) + Cloudflare Production Override
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.oracle.yml up -d
+# With Cloudflare Tunnel enabled:
+#   docker compose -f docker-compose.yml -f docker-compose.oracle.yml --profile tunnel up -d
+
+services:
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - "./docker/redis:/data"
+
+  database:
+    image: mysql:8.0-oracle
+    command:
+      - "mysqld"
+      - "--skip-log-bin"
+      - "--innodb-buffer-pool-size=${MYSQL_INNODB_BUFFER_POOL_SIZE:-2G}"
+      - "--max-connections=${MYSQL_MAX_CONNECTIONS:-250}"
+    ports:
+      # Bind MySQL strictly to localhost on production hosts
+      - "127.0.0.1:3306:3306"
+
+  socket:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-socket:${NVAN_IMAGE_TAG:-latest}
+    ports:
+      - "127.0.0.1:38000:8000"
+    environment:
+      SOCKETCLUSTER_AUTH_ENABLED: ${SOCKETCLUSTER_AUTH_ENABLED:-true}
+      SOCKETCLUSTER_AUTH_KEY: ${SOCKETCLUSTER_AUTH_KEY}
+      SOCKETCLUSTER_AUTH_MODE: ${SOCKETCLUSTER_AUTH_MODE:-enforce}
+      SOCKETCLUSTER_OPTIONS: ${SOCKETCLUSTER_OPTIONS:-}
+
+  scheduler:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-api:${NVAN_IMAGE_TAG:-latest}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-r2}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      SOCKETCLUSTER_AUTH_ENABLED: ${SOCKETCLUSTER_AUTH_ENABLED:-true}
+      SOCKETCLUSTER_AUTH_KEY: ${SOCKETCLUSTER_AUTH_KEY}
+
+  queue:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-api:${NVAN_IMAGE_TAG:-latest}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-r2}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      SOCKETCLUSTER_AUTH_ENABLED: ${SOCKETCLUSTER_AUTH_ENABLED:-true}
+      SOCKETCLUSTER_AUTH_KEY: ${SOCKETCLUSTER_AUTH_KEY}
+
+  console:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-console:${NVAN_IMAGE_TAG:-latest}
+    build:
+      args:
+        ENVIRONMENT: production
+    ports:
+      - "127.0.0.1:4200:4200"
+
+  application:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-api:${NVAN_IMAGE_TAG:-latest}
+    environment:
+      ENVIRONMENT: production
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_NAME: ${APP_NAME:-NVAN FleetOS}
+      APP_URL: ${API_URL:-https://api.nvanfleetos.in}
+      CONSOLE_HOST: ${CONSOLE_URL:-https://console.nvanfleetos.in}
+      SESSION_DOMAIN: ${SESSION_DOMAIN:-.nvanfleetos.in}
+      FILESYSTEM_DRIVER: ${FILESYSTEM_DRIVER:-r2}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      OSRM_HOST: ${OSRM_HOST:-https://router.project-osrm.org}
+      SOCKETCLUSTER_AUTH_ENABLED: ${SOCKETCLUSTER_AUTH_ENABLED:-true}
+      SOCKETCLUSTER_AUTH_KEY: ${SOCKETCLUSTER_AUTH_KEY}
+
+  httpd:
+    image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-httpd:${NVAN_IMAGE_TAG:-latest}
+    ports:
+      - "127.0.0.1:8000:80"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - httpd
+      - console
+      - socket

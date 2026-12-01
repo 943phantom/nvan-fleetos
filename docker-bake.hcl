@@ -13,6 +13,10 @@ group "release" {
   targets = ["fleetbase-console", "fleetbase-api", "fleetbase-socket"]
 }
 
+group "nvan-ghcr" {
+  targets = ["fleetbase-console", "fleetbase-api", "fleetbase-socket", "app-httpd"]
+}
+
 target "app" {
   name = "app-${tgt}"
 
@@ -52,10 +56,10 @@ target "app" {
 target "app-httpd" {
   context    = "./"
   dockerfile = "docker/httpd/Dockerfile"
-  platforms  = ["linux/amd64"]
+  platforms  = ["linux/amd64", "linux/arm64"]
 
   tags = notequal("", REGISTRY) ? formatlist(
-    GCP ? "${REGISTRY}/app-httpd:%s" : "${REGISTRY}:app-httpd-%s",
+    GCP ? "${REGISTRY}/app-httpd:%s" : "${REGISTRY}/fleetbase-httpd:%s",
     compact(["latest", VERSION])
   ) : []
 }
@@ -63,7 +67,7 @@ target "app-httpd" {
 target "fleetbase-console" {
   context    = "./console"
   dockerfile = "Dockerfile"
-  platforms  = ["linux/amd64"]
+  platforms  = ["linux/amd64", "linux/arm64"]
 
   tags = notequal("", REGISTRY) ? formatlist(
     "${REGISTRY}/fleetbase-console:%s",
@@ -76,6 +80,10 @@ target "fleetbase-api" {
   dockerfile = "docker/Dockerfile"
   target     = "app-release"
   platforms  = ["linux/amd64", "linux/arm64"]
+
+  args = {
+    GITHUB_AUTH_KEY = "${GITHUB_AUTH_KEY}"
+  }
 
   tags = notequal("", REGISTRY) ? formatlist(
     "${REGISTRY}/fleetbase-api:%s",
