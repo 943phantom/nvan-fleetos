@@ -138,6 +138,13 @@ TEXT;
         $erpArray = $parser->parse(['ewb_number' => '341234567894', 'docDate' => 'not-a-date']);
         $this->assertSame('341234567894', $erpArray['ewb_number']);
         $this->assertNull($erpArray['doc_date']);
+
+        $erpMinimal = $parser->parse(['ewb_number' => '341234567895']);
+        $this->assertNull($erpMinimal['doc_date']);
+
+        $pdfMinimal = $parser->parse('e-Way Bill No: 341234567896');
+        $this->assertSame('341234567896', $pdfMinimal['ewb_number']);
+        $this->assertNull($pdfMinimal['hsn_code']);
     }
 
     public function test_eway_bill_parser_rejects_invalid_inputs(): void
@@ -276,6 +283,7 @@ TEXT;
             'valid_until' => $now->addHours(20),
             'status' => 'ACTIVE',
         ]);
+        $this->assertSame('ACTIVE', $guard->classifyAlertState($farFuture, $now));
         try {
             $guard->generateExtensionPayload($farFuture, 'ACCIDENT', 100, null, null, $now);
             $this->fail('Expected outside 8h window');
@@ -295,6 +303,8 @@ TEXT;
 
         $this->assertSame([], $matcher->match('   '));
         $this->assertSame([], $matcher->match('a'));
+        $this->assertSame([], $matcher->match('1'));
+        $this->assertSame('28', $matcher->match('2899')[0]['hsn_code']);
 
         // Trade slang & real official CBIC lookup across risk profiles
         $textileMatches = $matcher->match('cotton grey fabric');

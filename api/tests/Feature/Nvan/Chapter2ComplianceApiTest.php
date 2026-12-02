@@ -114,6 +114,24 @@ class Chapter2ComplianceApiTest extends TestCase
             ->assertJsonPath('parsed.ewb_number', '341234567890')
             ->assertJsonPath('hsn_classification.risk_profile', 'TEXTILES_MOISTURE');
 
+        $parsedDescOnly = $this->postJson('/int/v1/nvan/eway-bills/parse', [
+            'payload' => "e-Way Bill No: 341234567899\nItem Description: Cotton grey fabric bales",
+        ]);
+        $parsedDescOnly->assertStatus(200)
+            ->assertJsonPath('hsn_classification.risk_profile', 'TEXTILES_MOISTURE');
+
+        $autoValidCreated = $this->postJson('/int/v1/nvan/eway-bills', [
+            'ewb_number' => '341234567898',
+            'order_uuid' => 'ord_api_auto_valid',
+            'generated_at' => CarbonImmutable::now()->toIso8601String(),
+            'from_pincode' => '382427',
+            'to_pincode' => '421302',
+            'cargo_type' => 'REGULAR',
+            'ingest_source' => 'MANUAL',
+        ]);
+        $autoValidCreated->assertStatus(201)
+            ->assertJsonPath('data.part_b_updated', false);
+
         $expiringSoon = CarbonImmutable::now()->addMinutes(90)->toIso8601String();
         $created = $this->postJson('/int/v1/nvan/eway-bills', [
             'ewb_number' => '341234567890',
@@ -133,7 +151,7 @@ class Chapter2ComplianceApiTest extends TestCase
             ->assertJsonPath('data.from_state_code', '24')
             ->assertJsonPath('data.to_state_code', '27');
 
-        $this->getJson('/int/v1/nvan/eway-bills')->assertStatus(200)->assertJsonCount(1, 'data');
+        $this->getJson('/int/v1/nvan/eway-bills')->assertStatus(200)->assertJsonCount(2, 'data');
         $this->getJson('/int/v1/nvan/eway-bills/alerts')
             ->assertStatus(200)
             ->assertJsonPath('critical_2h', 1);
