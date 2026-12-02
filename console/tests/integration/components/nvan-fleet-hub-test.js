@@ -21,9 +21,7 @@ module('Integration | Component | nvan-fleet-hub', function (hooks) {
                 }
                 if (path === 'nvan/fleet/geofences') {
                     return Promise.resolve({
-                        data: [
-                            { code: 'SANAND_GIDC', name: 'Sanand GIDC-II', speed_limit_kmh: 45 },
-                        ],
+                        data: [{ code: 'SANAND_GIDC', name: 'Sanand GIDC-II', speed_limit_kmh: 45 }],
                     });
                 }
                 return Promise.resolve({});

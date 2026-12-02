@@ -319,11 +319,7 @@ class TelematicsGeofenceService
             return false;
         }
 
-        try {
-            return SocketClusterService::instance()->sendMany($channels, $payload);
-        } catch (\Throwable) {
-            return false;
-        }
+        return SocketClusterService::instance()->sendMany($channels, $payload);
     }
 
     protected function haversineKm(float $lat1, float $lon1, float $lat2, float $lon2): float

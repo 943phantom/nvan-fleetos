@@ -159,10 +159,10 @@ class Chapter3FleetServicesTest extends TestCase
 
         Http::fake([
             'hooks.nvan.test/*' => Http::sequence()
-                ->push(['ok' => true], 200)
-                ->push(function () {
-                    throw new \RuntimeException('timeout');
-                }),
+                ->push(['ok' => true], 200),
+            'hooks.fail.test/*' => function () {
+                throw new \RuntimeException('timeout');
+            },
         ]);
 
         config(['services.nvan_whatsapp.webhook_url' => 'https://hooks.nvan.test/wa']);
@@ -172,9 +172,15 @@ class Chapter3FleetServicesTest extends TestCase
         $this->assertStringContainsString('wa.me/919825012345', $guDispatch['whatsapp_deep_link']);
         $this->assertTrue($guDispatch['webhook_dispatched']);
 
+        config(['services.nvan_whatsapp.webhook_url' => 'https://hooks.fail.test/wa']);
         $enFallback = $roster->generateDispatchMessage($driver, $trip, 'GJ01NV4801', 'invalid_lang', null);
         $this->assertSame('en', $enFallback['language']);
         $this->assertFalse($enFallback['webhook_dispatched']);
+
+        $driver->whatsapp_number = null;
+        $driver->phone = '';
+        $noPhoneMsg = $roster->generateDispatchMessage($driver, $trip, 'GJ01NV4801', 'hi', null);
+        $this->assertNull($noPhoneMsg['whatsapp_deep_link']);
 
         config(['services.nvan_whatsapp.webhook_url' => null]);
     }
@@ -234,15 +240,13 @@ class Chapter3FleetServicesTest extends TestCase
         config([
             'broadcasting.connections.socketcluster.auth_key' => str_repeat('a', 32),
             'broadcasting.connections.socketcluster.auth_enabled' => true,
-            'broadcasting.connections.socketcluster.publish_url' => 'http://socket.test/publish',
+            'broadcasting.connections.socketcluster.publish_url' => 'http://socket.test',
         ]);
 
         Http::fake([
-            'socket.test/publish' => Http::sequence()
+            'socket.test/*' => Http::sequence()
                 ->push(['published' => 2], 202)
-                ->push(function () {
-                    throw new \RuntimeException('socket offline');
-                }),
+                ->push(['error' => 'socket offline'], 503),
         ]);
 
         // Ping 2: still inside SANAND_GIDC, overspeeding (55 > 45 km/h) -> triggers Socket broadcast + safety deduction
