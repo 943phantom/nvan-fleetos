@@ -18,13 +18,13 @@ services:
       - "--skip-log-bin"
       - "--innodb-buffer-pool-size=${MYSQL_INNODB_BUFFER_POOL_SIZE:-2G}"
       - "--max-connections=${MYSQL_MAX_CONNECTIONS:-250}"
-    ports:
+    ports: !override
       # Bind MySQL strictly to localhost on production hosts
       - "127.0.0.1:3306:3306"
 
   socket:
     image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-socket:${NVAN_IMAGE_TAG:-latest}
-    ports:
+    ports: !override
       - "127.0.0.1:38000:8000"
     environment:
       SOCKETCLUSTER_AUTH_ENABLED: ${SOCKETCLUSTER_AUTH_ENABLED:-true}
@@ -65,7 +65,7 @@ services:
     build:
       args:
         ENVIRONMENT: production
-    ports:
+    ports: !override
       - "127.0.0.1:4200:4200"
 
   application:
@@ -90,7 +90,7 @@ services:
 
   httpd:
     image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-httpd:${NVAN_IMAGE_TAG:-latest}
-    ports:
+    ports: !override
       - "127.0.0.1:8000:80"
 
   cloudflared:

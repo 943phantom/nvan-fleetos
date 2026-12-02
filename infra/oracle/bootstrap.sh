@@ -122,8 +122,22 @@ setup_repository() {
   fi
 
   if [ ! -f "${INSTALL_DIR}/api/.env" ]; then
-    cp "${INSTALL_DIR}/api/.env.example" "${INSTALL_DIR}/api/.env"
-    success "Created ${INSTALL_DIR}/api/.env (run php artisan key:generate on first boot)"
+    local app_key
+    app_key="base64:$(openssl rand -base64 32 | tr -d '\n')"
+    printf 'APP_KEY=%s\n' "${app_key}" > "${INSTALL_DIR}/api/.env"
+    success "Created ${INSTALL_DIR}/api/.env with generated APP_KEY"
+  fi
+
+  if [ ! -f "${INSTALL_DIR}/console/fleetbase.config.json" ]; then
+    cat > "${INSTALL_DIR}/console/fleetbase.config.json" <<'JSON'
+{
+  "API_HOST": "http://localhost:8000",
+  "SOCKETCLUSTER_HOST": "localhost",
+  "SOCKETCLUSTER_PORT": "38000",
+  "SOCKETCLUSTER_SECURE": "false"
+}
+JSON
+    success "Created ${INSTALL_DIR}/console/fleetbase.config.json"
   fi
 }
 
