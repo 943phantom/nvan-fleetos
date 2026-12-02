@@ -5,6 +5,7 @@ namespace Tests\Feature\Nvan;
 use App\Models\Nvan\EwayBill;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Fleetbase\Http\Middleware\EnsureFleetbaseConfigured;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,8 @@ class Chapter2ComplianceApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->withoutMiddleware(EnsureFleetbaseConfigured::class);
 
         Artisan::call('migrate', [
             '--path' => 'database/migrations',
@@ -186,6 +189,9 @@ class Chapter2ComplianceApiTest extends TestCase
         $this->withHeaders(['Company-Uuid' => 'comp_header_99'])
             ->getJson('/int/v1/nvan/lorry-receipts')
             ->assertStatus(200);
+
+        $this->getJson('/int/v1/nvan/lorry-receipts')->assertStatus(200);
+        $this->getJson('/int/v1/nvan/eway-bills')->assertStatus(200);
 
         EwayBill::query()->create([
             'company_uuid' => 'comp_header_99',
