@@ -310,7 +310,9 @@ TEXT;
         $this->assertNotEmpty($typoMatches);
 
         // Digit prefix / exact / chapter lookup + 6907 Ceramic / 8481 Machinery / 1006 Agri
-        $this->assertSame('7208', $matcher->match('7208')[0]['hsn_code']);
+        $this->assertStringStartsWith('7208', $matcher->match('7208')[0]['hsn_code']);
+        $this->assertSame('720837', $matcher->match('720837')[0]['hsn_code']);
+        $this->assertSame('720837', $matcher->match('72083710')[0]['hsn_code']);
         $this->assertSame('28', $matcher->match('28')[0]['chapter']);
         $this->assertSame('FRAGILE_CERAMIC_GLASS', $matcher->resolveByCode('6907')['risk_profile']);
         $this->assertSame('HEAVY_MACHINERY_ODC', $matcher->resolveByCode('8481')['risk_profile']);
