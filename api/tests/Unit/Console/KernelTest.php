@@ -9,15 +9,12 @@ use ReflectionMethod;
 use Tests\TestCase;
 
 /**
- * commands() runs during bootstrap, but schedule() is only ever called by the
- * scheduler, so nothing in the suite reached it. The app defines no scheduled
- * commands today (cron work is driven by go-crond, see api/crontab), and this
- * asserts exactly that: registering one here without wiring the scheduler would
- * silently never run.
+ * Verifies Kernel::schedule() registers NVAN FleetOS compliance cron tasks
+ * executed via go-crond (`php artisan schedule:run`).
  */
 class KernelTest extends TestCase
 {
-    public function test_the_application_defines_no_laravel_scheduled_commands(): void
+    public function test_the_application_schedules_nvan_ewb_expiry_guard(): void
     {
         $kernel = $this->app->make(KernelContract::class);
         $this->assertInstanceOf(Kernel::class, $kernel);
@@ -28,6 +25,9 @@ class KernelTest extends TestCase
         $method->setAccessible(true);
         $method->invoke($kernel, $schedule);
 
-        $this->assertSame([], $schedule->events());
+        $events = $schedule->events();
+        $this->assertCount(1, $events);
+        $this->assertStringContainsString('nvan:ewb-expiry-guard', (string) $events[0]->command);
+        $this->assertSame('*/15 * * * *', $events[0]->expression);
     }
 }

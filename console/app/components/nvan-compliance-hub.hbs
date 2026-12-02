@@ -1,0 +1,211 @@
+<div class="nvan-compliance-hub rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-base font-semibold text-white">NVAN Indian Compliance &amp; HSN Risk Shield</h2>
+            <p class="text-xs text-zinc-400">Lorry Receipts (GST/RCM), e-Way Bill Expiry Guard (200 km/day), and HSN Safety Gate-Out</p>
+        </div>
+        <div class="flex gap-2">
+            <button
+                type="button"
+                data-test-nvan-tab="hsn"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "hsn") "bg-blue-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "hsn")}}
+            >
+                HSN &amp; Checklists
+            </button>
+            <button
+                type="button"
+                data-test-nvan-tab="ewb"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "ewb") "bg-blue-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "ewb")}}
+            >
+                e-Way Bill Guard
+            </button>
+            <button
+                type="button"
+                data-test-nvan-tab="lr"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "lr") "bg-blue-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "lr")}}
+            >
+                Lorry Receipt (LR)
+            </button>
+        </div>
+    </div>
+
+    {{#if (eq this.activeTab "hsn")}}
+        <div class="mt-4 space-y-4">
+            <div class="flex flex-wrap gap-2">
+                <input
+                    type="text"
+                    data-test-hsn-input
+                    value={{this.hsnQuery}}
+                    placeholder="Describe cargo (e.g. cotton grey fabric, steel coil, liquid solvent)..."
+                    class="flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500"
+                    {{on "input" (fn this.updateField "hsnQuery")}}
+                />
+                <button
+                    type="button"
+                    data-test-hsn-search-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.searchHsn}}
+                >
+                    Match HSN Code
+                </button>
+            </div>
+
+            {{#if this.hsnMatches.length}}
+                <div class="grid gap-2 md:grid-cols-2">
+                    {{#each this.hsnMatches as |match|}}
+                        <div class="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/70 p-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono text-sm font-bold text-emerald-400">{{match.hsn_code}}</span>
+                                    <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-amber-300">{{match.risk_profile}}</span>
+                                    <span class="text-[11px] text-zinc-400">GST {{match.gst_rate}}%</span>
+                                </div>
+                                <p class="mt-1 text-xs text-zinc-300">{{match.description}}</p>
+                            </div>
+                            <button
+                                type="button"
+                                data-test-generate-checklist={{match.hsn_code}}
+                                class="min-h-12 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white"
+                                {{on "click" (fn this.generateChecklistForHsn match.hsn_code)}}
+                            >
+                                Checklist
+                            </button>
+                        </div>
+                    {{/each}}
+                </div>
+            {{/if}}
+
+            {{#if this.activeChecklist}}
+                <div data-test-checklist-panel class="rounded-lg border border-zinc-800 bg-zinc-900 p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="text-sm font-semibold text-white">
+                            Safety Checklist ({{this.activeChecklist.risk_profile}}) — HSN {{this.activeChecklist.hsn_code}}
+                        </div>
+                        <span data-test-gate-badge class="rounded-full px-2.5 py-1 text-xs font-semibold {{if this.activeChecklist.gate_out_authorized "bg-emerald-950 text-emerald-300 border border-emerald-700" "bg-amber-950 text-amber-300 border border-amber-700"}}">
+                            {{if this.activeChecklist.gate_out_authorized "GATE-OUT AUTHORIZED" "GATE BLOCKED"}}
+                        </span>
+                    </div>
+
+                    <div class="space-y-2">
+                        {{#each this.activeChecklist.items as |item|}}
+                            <label class="flex items-center gap-2.5 rounded border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-200">
+                                <input
+                                    type="checkbox"
+                                    data-test-checklist-item={{item.key}}
+                                    checked={{get this.checklistResponses item.key}}
+                                    {{on "change" (fn this.toggleChecklistItem item.key)}}
+                                />
+                                <span>{{item.label}}</span>
+                            </label>
+                        {{/each}}
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-2">
+                        <input
+                            type="text"
+                            data-test-supervisor-input
+                            value={{this.supervisorName}}
+                            placeholder="Supervisor Name for Gate-Out Sign-Off"
+                            class="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                            {{on "input" (fn this.updateField "supervisorName")}}
+                        />
+                        <button
+                            type="button"
+                            data-test-authorize-gate-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                            {{on "click" this.authorizeGateOut}}
+                        >
+                            Authorize Gate-Out
+                        </button>
+                    </div>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "ewb")}}
+        <div class="mt-4 space-y-4">
+            <textarea
+                rows="3"
+                data-test-ewb-payload-input
+                value={{this.ewbRawPayload}}
+                placeholder="Paste NIC QR string, e-Way Bill PDF text, or Tally/SAP JSON..."
+                class="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-white placeholder-zinc-500"
+                {{on "input" (fn this.updateField "ewbRawPayload")}}
+            ></textarea>
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-ewb-parse-btn
+                    class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.parseEwayBill}}
+                >
+                    Parse e-Way Bill
+                </button>
+                <button
+                    type="button"
+                    data-test-ewb-alerts-btn
+                    class="min-h-12 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-200"
+                    {{on "click" this.loadEwayBillAlerts}}
+                >
+                    Scan Expiring Bills
+                </button>
+            </div>
+
+            {{#if this.parsedEwayBill}}
+                <div data-test-ewb-parsed-card class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs space-y-1">
+                    <div class="font-semibold text-emerald-400">EWB #{{this.parsedEwayBill.parsed.ewb_number}} ({{this.parsedEwayBill.parsed.ingest_source}})</div>
+                    <div class="text-zinc-300">Vehicle: {{this.parsedEwayBill.parsed.vehicle_number}} | OSRM/PIN Distance: {{this.parsedEwayBill.osrm_distance_km}} km</div>
+                </div>
+            {{/if}}
+
+            {{#if this.ewbAlertsSummary}}
+                <div data-test-ewb-alerts-panel class="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    <div class="font-semibold text-amber-300">
+                        Scanned {{this.ewbAlertsSummary.scanned}} | 4h Warn: {{this.ewbAlertsSummary.warning_4h}} | 2h Critical: {{this.ewbAlertsSummary.critical_2h}} | Expired: {{this.ewbAlertsSummary.expired}}
+                    </div>
+                    {{#each this.ewbAlertsSummary.alerts as |alert|}}
+                        <div class="flex items-center justify-between rounded border border-zinc-800 bg-zinc-950 p-2.5">
+                            <span>#{{alert.ewb_number}} ({{alert.alert_level}} — {{alert.minutes_remaining}} mins)</span>
+                            <button
+                                type="button"
+                                data-test-ewb-extend-btn={{alert.ewb_number}}
+                                class="min-h-12 rounded bg-amber-600 px-3 py-1 text-xs font-semibold text-white"
+                                {{on "click" (fn this.extendAlertBill alert.ewb_number)}}
+                            >
+                                Generate 8h Extension
+                            </button>
+                        </div>
+                    {{/each}}
+                </div>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="mt-4 space-y-3">
+            <div class="grid gap-3 md:grid-cols-2">
+                <input type="text" data-test-lr-number value={{this.lrNumber}} placeholder="LR Number (e.g. LR-NH48-101)" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "lrNumber")}} />
+                <input type="text" data-test-lr-vehicle value={{this.vehicleRegistration}} placeholder="Vehicle No (e.g. GJ01AB1234)" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "vehicleRegistration")}} />
+                <input type="text" data-test-lr-consignor value={{this.consignorName}} placeholder="Consignor Name" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "consignorName")}} />
+                <input type="text" data-test-lr-consignor-gstin value={{this.consignorGstin}} placeholder="Consignor GSTIN" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "consignorGstin")}} />
+                <input type="text" data-test-lr-consignee value={{this.consigneeName}} placeholder="Consignee Name" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "consigneeName")}} />
+                <input type="text" data-test-lr-consignee-gstin value={{this.consigneeGstin}} placeholder="Consignee GSTIN" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "consigneeGstin")}} />
+                <input type="number" data-test-lr-taxable value={{this.taxableValue}} placeholder="Taxable Freight (INR)" class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white" {{on "input" (fn this.updateField "taxableValue")}} />
+                <label class="flex items-center gap-2 text-xs text-zinc-300">
+                    <input type="checkbox" data-test-lr-rcm checked={{this.isRcm}} {{on "change" this.toggleRcm}} />
+                    <span>GTA Reverse Charge Mechanism (RCM 5%)</span>
+                </label>
+            </div>
+            <button type="button" data-test-lr-submit-btn class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white" {{on "click" this.createLorryReceipt}}>
+                Issue Lorry Receipt
+            </button>
+            {{#if this.createdLr}}
+                <div data-test-lr-result class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-emerald-300">
+                    Issued {{this.createdLr.data.lr_number}} | Total Freight: INR {{this.createdLr.tax_breakdown.total_freight_amount}} (IGST: {{this.createdLr.tax_breakdown.igst_amount}}, CGST: {{this.createdLr.tax_breakdown.cgst_amount}}, SGST: {{this.createdLr.tax_breakdown.sgst_amount}})
+                </div>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>
