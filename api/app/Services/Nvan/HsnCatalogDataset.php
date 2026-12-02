@@ -202,10 +202,10 @@ class HsnCatalogDataset
     public static function classifyRiskProfile(string $code, string $chapter, string $desc, string $chapterDefault): string
     {
         $lower = strtolower($desc);
-        if ($code === '8609' || str_contains($lower, 'freight container')) {
+        if (str_starts_with($code, '8609') || str_contains($lower, 'freight container')) {
             return 'EXIM_CONTAINER';
         }
-        if ($code === '8507' || str_contains($lower, 'flammable') || str_contains($lower, 'explosive') || str_contains($lower, 'acid')) {
+        if (str_starts_with($code, '8507') || str_contains($lower, 'flammable') || str_contains($lower, 'explosive') || str_contains($lower, 'acid')) {
             return 'HAZMAT_CHEMICALS';
         }
 

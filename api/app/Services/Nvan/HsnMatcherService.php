@@ -101,6 +101,12 @@ class HsnMatcherService
 
         foreach ($candidates as $candidate) {
             $found = HsnCode::query()->where('hsn_code', $candidate)->first();
+            if ($found === null && strlen($candidate) >= 4) {
+                $found = HsnCode::query()
+                    ->where('hsn_code', 'like', $candidate . '%')
+                    ->orderBy('hsn_code')
+                    ->first();
+            }
             if ($found !== null) {
                 return [
                     'hsn_code' => $digits !== '' ? $digits : $found->hsn_code,
