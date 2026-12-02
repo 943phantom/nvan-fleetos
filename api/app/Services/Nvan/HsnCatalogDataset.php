@@ -171,36 +171,29 @@ class HsnCatalogDataset
         }
 
         $gzPath = database_path('data/cbic-hsn-sac-codes.json.gz');
-        if (is_file($gzPath)) {
-            $decoded = json_decode((string) gzdecode((string) file_get_contents($gzPath)), true);
-            if (is_array($decoded)) {
-                foreach ($decoded as $item) {
-                    $code = (string) ($item[0] ?? '');
-                    if ($code === '' || isset($seen[$code])) {
-                        continue;
-                    }
-                    $seen[$code] = true;
-                    $chapter = (string) ($item[1] ?? substr($code, 0, 2));
-                    $heading = (string) ($item[2] ?? substr($code, 0, 4));
-                    $desc = (string) ($item[3] ?? '');
-                    $chapterMeta = $chapters[$chapter] ?? ['gst_rate' => 18.0, 'risk_profile' => 'STANDARD_GENERAL'];
-                    $gstRate = $item[4] !== null ? (float) $item[4] : $chapterMeta['gst_rate'];
-                    $riskProfile = self::classifyRiskProfile($code, $chapter, $desc, $chapterMeta['risk_profile']);
-                    $extraKeywords = self::LOGISTICS_KEYWORDS[$code] ?? self::LOGISTICS_KEYWORDS[$heading] ?? '';
+        $decoded = json_decode((string) gzdecode((string) file_get_contents($gzPath)), true);
 
-                    $rows[] = [
-                        'hsn_code' => $code,
-                        'chapter' => $chapter,
-                        'heading' => $heading,
-                        'description' => $desc,
-                        'keywords' => trim($extraKeywords . ' ' . $heading . ' ' . $chapter),
-                        'gst_rate' => $gstRate,
-                        'cess_rate' => 0.0,
-                        'risk_profile' => $riskProfile,
-                        'checklist_template_key' => $riskProfile,
-                    ];
-                }
-            }
+        foreach ($decoded as $item) {
+            $code = (string) $item[0];
+            $chapter = (string) $item[1];
+            $heading = (string) $item[2];
+            $desc = (string) $item[3];
+            $chapterMeta = $chapters[$chapter] ?? ['gst_rate' => 18.0, 'risk_profile' => 'STANDARD_GENERAL'];
+            $gstRate = $item[4] !== null ? (float) $item[4] : $chapterMeta['gst_rate'];
+            $riskProfile = self::classifyRiskProfile($code, $chapter, $desc, $chapterMeta['risk_profile']);
+            $extraKeywords = self::LOGISTICS_KEYWORDS[$code] ?? self::LOGISTICS_KEYWORDS[$heading] ?? '';
+
+            $rows[] = [
+                'hsn_code' => $code,
+                'chapter' => $chapter,
+                'heading' => $heading,
+                'description' => $desc,
+                'keywords' => trim($extraKeywords . ' ' . $heading . ' ' . $chapter),
+                'gst_rate' => $gstRate,
+                'cess_rate' => 0.0,
+                'risk_profile' => $riskProfile,
+                'checklist_template_key' => $riskProfile,
+            ];
         }
 
         return $rows;

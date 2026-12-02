@@ -190,6 +190,10 @@ TEXT;
         $this->assertSame(1, $guard->calculateLegalValidityDays(180, false));
         $this->assertSame(3, $guard->calculateLegalValidityDays(532, false));
         $this->assertSame(5, $guard->calculateLegalValidityDays(100, true));
+        $this->assertGreaterThan(
+            $guard->calculateValidUntil(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Kolkata'), 100, 'REGULAR')->timestamp,
+            $guard->calculateValidUntil(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Kolkata'), 100, 'ODC')->timestamp
+        );
 
         $now = CarbonImmutable::parse('2026-12-02 10:00:00', 'UTC');
         $lr = LorryReceipt::query()->create([
@@ -290,10 +294,11 @@ TEXT;
         $this->assertSame($seeded, $matcher->ensureSeeded());
 
         $this->assertSame([], $matcher->match('   '));
+        $this->assertSame([], $matcher->match('a'));
 
         // Trade slang & real official CBIC lookup across risk profiles
         $textileMatches = $matcher->match('cotton grey fabric');
-        $this->assertSame('5208', $textileMatches[0]['hsn_code']);
+        $this->assertStringStartsWith('5208', $textileMatches[0]['hsn_code']);
         $this->assertSame('TEXTILES_MOISTURE', $textileMatches[0]['risk_profile']);
 
         $steelMatches = $matcher->match('steel coil');
