@@ -15,7 +15,7 @@ export default class NvanComplianceHubComponent extends Component {
     @tracked hsnMatches = [];
     @tracked selectedHsn = null;
     @tracked activeChecklist = null;
-    @tracked checklistResponses = {};
+    @tracked checklistResponses;
     @tracked supervisorName = '';
 
     // 2.2 & 2.3 e-Way Bill Ingestion + Expiry Guard

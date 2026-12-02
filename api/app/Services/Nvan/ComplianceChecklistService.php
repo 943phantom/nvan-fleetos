@@ -11,7 +11,7 @@ use InvalidArgumentException;
 class ComplianceChecklistService
 {
     /**
-     * Checklist templates mapped cleanly by risk profile / HSN category.
+     * Complete 10-profile Indian logistics cargo safety & compliance checklists.
      *
      * @var array<string, array<int, array{key: string, label: string, required: bool}>>
      */
@@ -42,6 +42,21 @@ class ComplianceChecklistService
             ['key' => 'dunnage_scratch_guards', 'label' => 'Corner edge scratch guards and protective dunnage installed', 'required' => true],
             ['key' => 'pallet_strapping', 'label' => 'Pallet strapping & internal load locks secured', 'required' => true],
             ['key' => 'closed_body_seal', 'label' => 'Containerized / closed-body lock seal applied', 'required' => true],
+        ],
+        'FRAGILE_CERAMIC_GLASS' => [
+            ['key' => 'wooden_aframe_dunnage', 'label' => 'Wooden A-frame / vertical bracing & corner edge protectors fitted', 'required' => true],
+            ['key' => 'stack_height_limit', 'label' => 'Tile/glass pallet stack height within breakage threshold & zero overhang', 'required' => true],
+            ['key' => 'air_bag_lashing', 'label' => 'Void fillers / dunnage bags & nylon belts tensioned', 'required' => true],
+        ],
+        'HEAVY_MACHINERY_ODC' => [
+            ['key' => 'odc_dimensions_escort', 'label' => 'ODC dimensions verified against bridge/overhead wire clearances & red flags/beacon active', 'required' => true],
+            ['key' => 'multi_point_chain_binders', 'label' => 'Heavy-duty D-shackles & chain binders locked at >= 4 chassis anchor points', 'required' => true],
+            ['key' => 'hydraulic_weather_cover', 'label' => 'Exposed CNC/electrical panels shrink-wrapped & tarpaulin-shielded', 'required' => true],
+        ],
+        'FOOD_AGRI_BULK' => [
+            ['key' => 'fssai_clean_bay', 'label' => 'Food-grade FSSAI bay check: odor-free, pest-free, zero chemical residue', 'required' => true],
+            ['key' => 'moisture_liner', 'label' => 'Bottom moisture-barrier polythene liner laid before loading bags/drums', 'required' => true],
+            ['key' => 'weighment_moisture_check', 'label' => 'Gross weight & bag seal count verified', 'required' => true],
         ],
         'EXIM_CONTAINER' => [
             ['key' => 'seven_point_container_check', 'label' => '7-Point ISO Container Inspection passed (walls, floor, roof, doors, undercarriage)', 'required' => true],
@@ -174,7 +189,7 @@ class ComplianceChecklistService
     }
 
     /**
-     * Mandatory Dispatch Gate-Out Enforcer: checks both e-Way Bill validity and HSN checklist sign-off.
+     * Mandatory Dispatch Gate-Out Enforcer: checks HSN checklist sign-off, EWB Part-B & validity, and INR 50,000 threshold.
      *
      * @return array{allowed: bool, reasons: array<int, string>, checklist_id: string|null, eway_bill_status: string|null}
      */
@@ -197,9 +212,13 @@ class ComplianceChecklistService
             if ($ewbStatus === 'EXPIRED') {
                 $reasons[] = 'e-Way Bill ' . $ewayBill->ewb_number . ' is EXPIRED. Extend or regenerate before dispatch.';
             }
+            if (($ewayBill->ewb_mode ?? 'ROAD') === 'ROAD' && empty($ewayBill->vehicle_number)) {
+                $reasons[] = 'e-Way Bill ' . $ewayBill->ewb_number . ' is missing Part-B Vehicle Number for road transit.';
+            }
         } else {
             $lr = LorryReceipt::query()->where('order_uuid', $orderUuid)->latest('id')->first();
-            if ($lr !== null && $lr->taxable_value >= 50000) {
+            $thresholdValue = $lr !== null ? max($lr->declared_goods_value, $lr->taxable_value) : 0.0;
+            if ($thresholdValue >= 50000) {
                 $reasons[] = 'Consignment value >= INR 50,000 requires a valid e-Way Bill before gate-out.';
             }
         }

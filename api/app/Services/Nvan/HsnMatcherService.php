@@ -3,35 +3,43 @@
 namespace App\Services\Nvan;
 
 use App\Models\Nvan\HsnCode;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class HsnMatcherService
 {
     /**
-     * Seed the local CBIC HSN database idempotently if empty.
+     * Seed the full local CBIC HSN + SAC database idempotently using chunked batch inserts.
      */
     public function ensureSeeded(): int
     {
-        if (HsnCode::query()->exists()) {
-            return HsnCode::query()->count();
+        $existing = HsnCode::query()->count();
+        if ($existing > 0) {
+            return $existing;
         }
 
-        $now = now();
-        $rows = array_map(
-            fn (array $row) => array_merge($row, [
-                'is_active' => true,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]),
-            HsnCatalogDataset::allRows()
-        );
+        $now = now()->format('Y-m-d H:i:s');
+        $all = HsnCatalogDataset::allRows();
 
-        HsnCode::query()->insert($rows);
+        DB::transaction(function () use ($all, $now) {
+            foreach (array_chunk($all, 1000) as $chunk) {
+                $batch = array_map(
+                    fn (array $row) => array_merge($row, [
+                        'is_active' => 1,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]),
+                    $chunk
+                );
+                DB::table('nvan_hsn_codes')->insert($batch);
+            }
+        });
 
-        return count($rows);
+        return count($all);
     }
 
     /**
-     * Fuzzy-match a trade description or partial HSN code against the local CBIC catalog.
+     * Fuzzy-match a trade description or partial HSN code against the 17,000+ CBIC catalog.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -44,12 +52,12 @@ class HsnMatcherService
 
         $this->ensureSeeded();
 
-        $catalog = HsnCode::query()->where('is_active', true)->get();
         $digitsOnly = preg_replace('/\D/', '', $clean);
         $tokens = $this->tokenize($clean);
+        $candidates = $this->fetchCandidates($digitsOnly, $tokens);
 
         $scored = [];
-        foreach ($catalog as $entry) {
+        foreach ($candidates as $entry) {
             $score = $this->scoreEntry($clean, $digitsOnly, $tokens, $entry);
             if ($score > 0.15) {
                 $scored[] = [
@@ -64,7 +72,11 @@ class HsnMatcherService
             }
         }
 
-        usort($scored, fn (array $a, array $b) => $b['confidence'] <=> $a['confidence']);
+        usort($scored, function (array $a, array $b): int {
+            $cmp = $b['confidence'] <=> $a['confidence'];
+
+            return $cmp !== 0 ? $cmp : strcmp($a['hsn_code'], $b['hsn_code']);
+        });
 
         return array_slice($scored, 0, max(1, $limit));
     }
@@ -82,6 +94,7 @@ class HsnMatcherService
 
         $candidates = array_values(array_unique(array_filter([
             $digits,
+            strlen($digits) >= 6 ? substr($digits, 0, 6) : null,
             strlen($digits) >= 4 ? substr($digits, 0, 4) : null,
             $chapter,
         ])));
@@ -108,6 +121,57 @@ class HsnMatcherService
             'risk_profile' => 'STANDARD_GENERAL',
             'checklist_template_key' => 'STANDARD_GENERAL',
         ];
+    }
+
+    /**
+     * Pre-filter candidate rows from MySQL using indexed prefix/LIKE queries, with broad fuzzy fallback for typos.
+     *
+     * @param  array<int, string>  $tokens
+     * @return Collection<int, HsnCode>
+     */
+    protected function fetchCandidates(string $digitsOnly, array $tokens): Collection
+    {
+        $query = HsnCode::query()->where('is_active', true);
+
+        if ($digitsOnly !== '') {
+            $prefix2 = substr($digitsOnly, 0, 2);
+            $prefix4 = strlen($digitsOnly) >= 4 ? substr($digitsOnly, 0, 4) : $prefix2;
+
+            return $query->where(function ($q) use ($digitsOnly, $prefix4, $prefix2) {
+                $q->where('hsn_code', 'like', $digitsOnly . '%')
+                    ->orWhere('hsn_code', $prefix4)
+                    ->orWhere('hsn_code', $prefix2);
+            })->limit(150)->get();
+        }
+
+        if ($tokens !== []) {
+            $exact = (clone $query)->where(function ($q) use ($tokens) {
+                foreach ($tokens as $tok) {
+                    $q->orWhere('description', 'like', '%' . $tok . '%')
+                        ->orWhere('keywords', 'like', '%' . $tok . '%');
+                }
+            })->limit(300)->get();
+
+            if ($exact->isNotEmpty()) {
+                return $exact;
+            }
+
+            // Typo fallback: match first 3-char stems & 4-digit headings so Levenshtein still catches typos
+            $stems = (clone $query)->where(function ($q) use ($tokens) {
+                $q->whereRaw('LENGTH(hsn_code) <= 4');
+                foreach ($tokens as $tok) {
+                    if (strlen($tok) >= 3) {
+                        $stem = substr($tok, 0, 3);
+                        $q->orWhere('description', 'like', '%' . $stem . '%')
+                            ->orWhere('keywords', 'like', '%' . $stem . '%');
+                    }
+                }
+            })->limit(400)->get();
+
+            return $stems;
+        }
+
+        return collect();
     }
 
     /**
@@ -149,11 +213,11 @@ class HsnMatcherService
         }
 
         $tokenScore = $hits / count($tokens);
-        // Prefer 4-digit specific HSN codes over broad 2-digit chapter fallbacks on tie
-        $specificityBoost = strlen($entry->hsn_code) >= 4 ? 0.08 : 0.0;
+        // Prefer concise 4-digit core headings over 8-digit sub-items when scores tie
+        $specificityBoost = strlen($entry->hsn_code) === 4 ? 0.12 : (strlen($entry->hsn_code) > 4 ? 0.06 : 0.0);
 
         similar_text(strtolower($rawQuery), strtolower($entry->description), $simPct);
-        $combined = ($tokenScore * 0.85) + (($simPct / 100) * 0.15) + ($tokenScore > 0 ? $specificityBoost : 0.0);
+        $combined = ($tokenScore * 0.80) + (($simPct / 100) * 0.12) + ($tokenScore > 0 ? $specificityBoost : 0.0);
 
         return $tokenScore > 0 ? $combined : 0.0;
     }

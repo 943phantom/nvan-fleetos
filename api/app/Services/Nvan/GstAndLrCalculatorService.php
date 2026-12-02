@@ -4,8 +4,22 @@ namespace App\Services\Nvan;
 
 class GstAndLrCalculatorService
 {
+    private const GSTIN_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
     /**
-     * Validate a 15-character Indian GSTIN.
+     * Official Indian GST State & UT codes (01-38, 97 Other Territory, 99 Centre Jurisdiction).
+     *
+     * @var array<int, string>
+     */
+    private const VALID_STATE_CODES = [
+        '01', '02', '03', '04', '05', '06', '07', '08', '09', '10',
+        '11', '12', '13', '14', '15', '16', '17', '18', '19', '20',
+        '21', '22', '23', '24', '25', '26', '27', '28', '29', '30',
+        '31', '32', '33', '34', '35', '36', '37', '38', '97', '99',
+    ];
+
+    /**
+     * Validate a 15-character Indian GSTIN (format, official state code, and Mod-36 checksum).
      */
     public function isValidGstin(?string $gstin): bool
     {
@@ -13,10 +27,35 @@ class GstAndLrCalculatorService
             return false;
         }
 
-        return (bool) preg_match(
-            '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/',
-            strtoupper(trim($gstin))
-        );
+        $clean = strtoupper(trim($gstin));
+        if (!preg_match('/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $clean)) {
+            return false;
+        }
+
+        if (!in_array(substr($clean, 0, 2), self::VALID_STATE_CODES, true)) {
+            return false;
+        }
+
+        return $this->computeGstinChecksumChar(substr($clean, 0, 14)) === $clean[14];
+    }
+
+    /**
+     * Compute the 15th Base-36 Mod-36 GSTIN check character for a 14-character prefix.
+     */
+    public function computeGstinChecksumChar(string $prefix14): string
+    {
+        $sum = 0;
+        for ($i = 0; $i < 14; $i++) {
+            $codePoint = strpos(self::GSTIN_CHARSET, $prefix14[$i]);
+            $factor = ($i % 2 === 0) ? 1 : 2;
+            $product = $codePoint * $factor;
+            $sum += intdiv($product, 36) + ($product % 36);
+        }
+
+        $remainder = $sum % 36;
+        $checkCode = (36 - $remainder) % 36;
+
+        return self::GSTIN_CHARSET[$checkCode];
     }
 
     /**
@@ -47,7 +86,7 @@ class GstAndLrCalculatorService
     }
 
     /**
-     * Calculate CGST/SGST vs IGST split and GTA RCM payable freight totals.
+     * Calculate CGST/SGST vs IGST split, GTA RCM freight totals, and advance/balance settlement.
      *
      * @return array{
      *   taxable_value: float,
@@ -58,7 +97,9 @@ class GstAndLrCalculatorService
      *   sgst_amount: float,
      *   igst_amount: float,
      *   total_gst_amount: float,
-     *   total_freight_amount: float
+     *   total_freight_amount: float,
+     *   advance_paid: float,
+     *   balance_payable: float
      * }
      */
     public function calculateFreightTax(
@@ -66,7 +107,8 @@ class GstAndLrCalculatorService
         float $gstRate = 5.0,
         ?string $consignorGstin = null,
         ?string $consigneeGstin = null,
-        bool $isRcm = true
+        bool $isRcm = true,
+        float $advancePaid = 0.0
     ): array {
         $taxable = round(max(0.0, $taxableValue), 2);
         $rate = round(max(0.0, $gstRate), 2);
@@ -84,8 +126,9 @@ class GstAndLrCalculatorService
             $sgst = round($totalGst - $cgst, 2);
         }
 
-        // Under GTA Reverse Charge Mechanism (RCM), the recipient pays GST directly to Govt.
         $invoiceTotal = $isRcm ? $taxable : round($taxable + $totalGst, 2);
+        $advance = round(max(0.0, $advancePaid), 2);
+        $balance = round(max(0.0, $invoiceTotal - $advance), 2);
 
         return [
             'taxable_value' => $taxable,
@@ -97,6 +140,8 @@ class GstAndLrCalculatorService
             'igst_amount' => $igst,
             'total_gst_amount' => $totalGst,
             'total_freight_amount' => $invoiceTotal,
+            'advance_paid' => $advance,
+            'balance_payable' => $balance,
         ];
     }
 

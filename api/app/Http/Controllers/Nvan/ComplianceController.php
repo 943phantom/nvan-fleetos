@@ -68,47 +68,73 @@ class ComplianceController extends Controller
             'consignor_name' => ['required', 'string', 'max:191'],
             'consignor_gstin' => ['nullable', 'string', 'max:15'],
             'consignor_pincode' => ['nullable', 'string', 'max:10'],
+            'consignor_address' => ['nullable', 'string', 'max:255'],
             'consignee_name' => ['required', 'string', 'max:191'],
             'consignee_gstin' => ['nullable', 'string', 'max:15'],
             'consignee_pincode' => ['nullable', 'string', 'max:10'],
+            'consignee_address' => ['nullable', 'string', 'max:255'],
             'vehicle_registration' => ['nullable', 'string', 'max:32'],
             'driver_name' => ['nullable', 'string', 'max:191'],
             'driver_phone' => ['nullable', 'string', 'max:32'],
             'driver_license_number' => ['nullable', 'string', 'max:64'],
             'driver_kyc_verified' => ['nullable', 'boolean'],
+            'driver_kyc_ref' => ['nullable', 'string', 'max:64'],
             'hsn_code' => ['nullable', 'string', 'max:16'],
             'goods_description' => ['nullable', 'string', 'max:255'],
+            'invoice_number' => ['nullable', 'string', 'max:64'],
+            'invoice_date' => ['nullable', 'date'],
+            'declared_goods_value' => ['nullable', 'numeric', 'min:0'],
             'packages_count' => ['nullable', 'integer', 'min:1'],
+            'packing_type' => ['nullable', 'in:PACKAGES,BALES,CARTONS,DRUMS,COILS,PALLETS,LOOSE,CONTAINER'],
             'actual_weight_kg' => ['nullable', 'numeric', 'min:0'],
             'charged_weight_kg' => ['nullable', 'numeric', 'min:0'],
-            'taxable_value' => ['required', 'numeric', 'min:0'],
+            'rate_basis' => ['nullable', 'in:FIXED_FTL,PER_MT,PER_KG,PER_PKG'],
+            'basic_freight' => ['nullable', 'numeric', 'min:0'],
+            'hamali_charges' => ['nullable', 'numeric', 'min:0'],
+            'detention_charges' => ['nullable', 'numeric', 'min:0'],
+            'fov_charges' => ['nullable', 'numeric', 'min:0'],
+            'taxable_value' => ['nullable', 'numeric', 'min:0'],
+            'advance_paid' => ['nullable', 'numeric', 'min:0'],
             'gst_rate' => ['nullable', 'numeric', 'min:0', 'max:28'],
             'is_rcm' => ['nullable', 'boolean'],
             'payment_mode' => ['nullable', 'in:PAID,TO_PAY,TBB'],
+            'risk_type' => ['nullable', 'in:OWNERS_RISK,CARRIERS_RISK'],
             'order_uuid' => ['nullable', 'string', 'max:191'],
         ]);
 
         foreach (['consignor_gstin', 'consignee_gstin'] as $gstField) {
             if (!empty($validated[$gstField]) && !$this->gstCalculator->isValidGstin($validated[$gstField])) {
-                return response()->json(['error' => "Invalid {$gstField} format."], 422);
+                return response()->json(['error' => "Invalid {$gstField} format or Mod-36 checksum."], 422);
             }
         }
 
+        $chargesSum = (float) ($validated['basic_freight'] ?? 0)
+            + (float) ($validated['hamali_charges'] ?? 0)
+            + (float) ($validated['detention_charges'] ?? 0)
+            + (float) ($validated['fov_charges'] ?? 0);
+
+        $taxableValue = (float) ($validated['taxable_value'] ?? $chargesSum);
         $tax = $this->gstCalculator->calculateFreightTax(
-            (float) $validated['taxable_value'],
+            $taxableValue,
             (float) ($validated['gst_rate'] ?? 5.0),
             $validated['consignor_gstin'] ?? null,
             $validated['consignee_gstin'] ?? null,
-            (bool) ($validated['is_rcm'] ?? true)
+            (bool) ($validated['is_rcm'] ?? true),
+            (float) ($validated['advance_paid'] ?? 0.0)
         );
+
+        $declaredValue = (float) ($validated['declared_goods_value'] ?? 0.0);
 
         $lr = LorryReceipt::query()->create(array_merge($validated, [
             'company_uuid' => $this->resolveCompanyUuid($request),
             'vehicle_registration' => $this->gstCalculator->normalizeVehicleNumber($validated['vehicle_registration'] ?? null),
+            'taxable_value' => $tax['taxable_value'],
             'cgst_amount' => $tax['cgst_amount'],
             'sgst_amount' => $tax['sgst_amount'],
             'igst_amount' => $tax['igst_amount'],
             'total_freight_amount' => $tax['total_freight_amount'],
+            'advance_paid' => $tax['advance_paid'],
+            'balance_payable' => $tax['balance_payable'],
             'is_rcm' => $tax['is_rcm'],
             'gst_rate' => $tax['gst_rate'],
             'status' => 'ISSUED',
@@ -117,6 +143,7 @@ class ComplianceController extends Controller
         return response()->json([
             'data' => $lr,
             'tax_breakdown' => $tax,
+            'eway_bill_required' => max($declaredValue, $tax['taxable_value']) >= 50000,
         ], 201);
     }
 
@@ -182,6 +209,8 @@ class ComplianceController extends Controller
             'lorry_receipt_uuid' => ['nullable', 'string', 'max:191'],
             'generated_at' => ['nullable', 'date'],
             'valid_until' => ['nullable', 'date'],
+            'cargo_type' => ['nullable', 'in:REGULAR,ODC,MULTIMODAL_SHIP'],
+            'ewb_mode' => ['nullable', 'in:ROAD,RAIL,AIR,SHIP'],
             'from_gstin' => ['nullable', 'string', 'max:15'],
             'from_pincode' => ['nullable', 'string', 'max:10'],
             'to_gstin' => ['nullable', 'string', 'max:15'],
@@ -206,18 +235,26 @@ class ComplianceController extends Controller
             false
         );
 
+        $cargoType = strtoupper((string) ($validated['cargo_type'] ?? 'REGULAR'));
         $distanceKm = (int) (($validated['distance_km'] ?? 0) > 0 ? $validated['distance_km'] : $osrmKm);
         $validUntil = !empty($validated['valid_until'])
             ? CarbonImmutable::parse($validated['valid_until'])
-            : $this->expiryGuard->calculateValidUntil($generatedAt, max(1, $distanceKm));
+            : $this->expiryGuard->calculateValidUntil($generatedAt, max(1, $distanceKm), $cargoType);
+
+        $vehicle = $this->gstCalculator->normalizeVehicleNumber($validated['vehicle_number'] ?? null);
 
         $bill = EwayBill::query()->create(array_merge($validated, [
             'company_uuid' => $this->resolveCompanyUuid($request),
             'generated_at' => $generatedAt,
             'valid_until' => $validUntil,
+            'cargo_type' => $cargoType,
+            'ewb_mode' => strtoupper((string) ($validated['ewb_mode'] ?? 'ROAD')),
+            'from_state_code' => $this->gstCalculator->extractStateCode($validated['from_gstin'] ?? null),
+            'to_state_code' => $this->gstCalculator->extractStateCode($validated['to_gstin'] ?? null),
             'distance_km' => $distanceKm,
             'osrm_distance_km' => $osrmKm > 0 ? $osrmKm : null,
-            'vehicle_number' => $this->gstCalculator->normalizeVehicleNumber($validated['vehicle_number'] ?? null),
+            'vehicle_number' => $vehicle,
+            'part_b_updated' => $vehicle !== null,
             'status' => 'ACTIVE',
         ]));
 

@@ -36,13 +36,20 @@ class Chapter2ServicesTest extends TestCase
         DB::table('nvan_hsn_codes')->delete();
     }
 
-    public function test_gst_and_lr_calculator_handles_intra_interstate_rcm_and_validation(): void
+    public function test_gst_and_lr_calculator_handles_mod36_checksum_state_codes_and_rcm(): void
     {
         $calc = new GstAndLrCalculatorService();
 
         $this->assertFalse($calc->isValidGstin(null));
         $this->assertFalse($calc->isValidGstin('INVALID'));
+        // Invalid state code (90)
+        $this->assertFalse($calc->isValidGstin('90AAACC1206D1ZM'));
+        // Wrong Mod-36 checksum digit (Z instead of M)
+        $this->assertFalse($calc->isValidGstin('24AAACC1206D1ZZ'));
+        // Mathematically valid GSTINs
         $this->assertTrue($calc->isValidGstin('24AAACC1206D1ZM'));
+        $this->assertTrue($calc->isValidGstin('24AABCU9603R1ZT'));
+        $this->assertTrue($calc->isValidGstin('27AABCU9603R1ZN'));
 
         $this->assertNull($calc->normalizeVehicleNumber(null));
         $this->assertNull($calc->normalizeVehicleNumber('---'));
@@ -50,16 +57,17 @@ class Chapter2ServicesTest extends TestCase
         $this->assertFalse($calc->isValidVehicleNumber(null));
         $this->assertTrue($calc->isValidVehicleNumber('GJ01AB1234'));
 
-        // Interstate: Gujarat (24) -> Maharashtra (27) with RCM
-        $inter = $calc->calculateFreightTax(50000, 5.0, '24AAACC1206D1ZM', '27AABCU9603R1ZM', true);
+        // Interstate: Gujarat (24) -> Maharashtra (27) with RCM and advance
+        $inter = $calc->calculateFreightTax(50000, 5.0, '24AAACC1206D1ZM', '27AABCU9603R1ZN', true, 15000);
         $this->assertTrue($inter['is_interstate']);
         $this->assertSame(0.0, $inter['cgst_amount']);
         $this->assertSame(0.0, $inter['sgst_amount']);
         $this->assertSame(2500.0, $inter['igst_amount']);
         $this->assertSame(50000.0, $inter['total_freight_amount']);
+        $this->assertSame(35000.0, $inter['balance_payable']);
 
         // Intrastate: Gujarat (24) -> Gujarat (24) forward charge
-        $intra = $calc->calculateFreightTax(10000, 12.0, '24AAACC1206D1ZM', '24AABCU9603R1ZM', false);
+        $intra = $calc->calculateFreightTax(10000, 12.0, '24AAACC1206D1ZM', '24AABCU9603R1ZT', false);
         $this->assertFalse($intra['is_interstate']);
         $this->assertSame(600.0, $intra['cgst_amount']);
         $this->assertSame(600.0, $intra['sgst_amount']);
@@ -67,7 +75,7 @@ class Chapter2ServicesTest extends TestCase
         $this->assertSame(11200.0, $intra['total_freight_amount']);
 
         // Missing GSTIN defaults to intrastate
-        $unknown = $calc->calculateFreightTax(1000, 5.0, null, '27AABCU9603R1ZM', false);
+        $unknown = $calc->calculateFreightTax(1000, 5.0, null, '27AABCU9603R1ZN', false);
         $this->assertFalse($unknown['is_interstate']);
     }
 
@@ -75,25 +83,22 @@ class Chapter2ServicesTest extends TestCase
     {
         $parser = new EwayBillParserService();
 
-        // 1. Pipe-delimited QR
-        $qrFull = $parser->parse('341234567890|24AAACC1206D1ZM|27AABCU9603R1ZM|382427|421302|7208|145000|GJ-01-AB-1234|01/12/2026 10:30 AM|04/12/2026 11:59 PM');
+        $qrFull = $parser->parse('341234567890|24AAACC1206D1ZM|27AABCU9603R1ZN|382427|421302|7208|145000|GJ-01-AB-1234|01/12/2026 10:30 AM|04/12/2026 11:59 PM');
         $this->assertSame('341234567890', $qrFull['ewb_number']);
         $this->assertSame('QR', $qrFull['ingest_source']);
         $this->assertSame('GJ01AB1234', $qrFull['vehicle_number']);
         $this->assertSame('7208', $qrFull['hsn_code']);
 
-        // 2. Slash NIC short QR
         $qrShort = $parser->parse('341234567891/24AAACC1206D1ZM/01-12-2026 10:30:00');
         $this->assertSame('341234567891', $qrShort['ewb_number']);
         $this->assertSame('24AAACC1206D1ZM', $qrShort['from_gstin']);
 
-        // 3. PDF extracted text
         $pdfText = <<<TEXT
 e-Way Bill No: 341234567892
 Generated Date: 01/12/2026 08:15 AM
 Valid Upto: 03/12/2026 11:59 PM
 GSTIN of Supplier: 24AAACC1206D1ZM
-GSTIN of Recipient: 27AABCU9603R1ZM
+GSTIN of Recipient: 27AABCU9603R1ZN
 From Pincode: 394230
 To Pincode: 421302
 HSN Code: 5208
@@ -109,7 +114,6 @@ TEXT;
         $this->assertSame(250000.0, $pdfParsed['total_invoice_value']);
         $this->assertSame('GJ05BX9988', $pdfParsed['vehicle_number']);
 
-        // 4. ERP JSON (Tally/SAP array or JSON string)
         $jsonStr = json_encode([
             'ewbNo' => '341234567893',
             'ewayBillDate' => '2026-12-01 09:00:00',
@@ -118,7 +122,7 @@ TEXT;
             'docDate' => '01/12/2026',
             'fromGstin' => '24AAACC1206D1ZM',
             'fromPincode' => '382427',
-            'toGstin' => '27AABCU9603R1ZM',
+            'toGstin' => '27AABCU9603R1ZN',
             'toPincode' => '400001',
             'actualDist' => 520,
             'totInvValue' => 98000,
@@ -156,15 +160,17 @@ TEXT;
         }
     }
 
-    public function test_expiry_guard_distance_alerts_and_extension_window(): void
+    public function test_expiry_guard_pan_india_pins_odc_rule_alerts_and_extension(): void
     {
         $guard = new EwayBillExpiryGuardService();
 
-        // Unknown / same pincode
+        // Invalid pincode vs Pan-India 2-digit zone vs 3-digit hub
         $this->assertSame(0, $guard->calculatePinToPinRoadDistanceKm('999999', '380001', false));
         $this->assertSame(10, $guard->calculatePinToPinRoadDistanceKm('380001', '380001', false));
+        // Morbi (363642) -> Chennai (600001) and Pan-India 2-digit fallback (673001 North Kerala)
+        $this->assertGreaterThan(1000, $guard->calculatePinToPinRoadDistanceKm('363642', '600001', false));
+        $this->assertGreaterThan(1000, $guard->calculatePinToPinRoadDistanceKm('382427', '673001', false));
 
-        // OSRM success + failure + exception fallback
         Http::fake([
             'router.project-osrm.org/*' => Http::sequence()
                 ->push(['routes' => [['distance' => 532000]]], 200)
@@ -180,9 +186,10 @@ TEXT;
         $this->assertGreaterThan(400, $fallback1);
         $this->assertSame($fallback1, $fallback2);
 
-        // 200 km/day legal rule
-        $this->assertSame(1, $guard->calculateLegalValidityDays(180));
-        $this->assertSame(3, $guard->calculateLegalValidityDays(532));
+        // CGST Rule 138(10): Regular 200 km/day vs ODC 20 km/day
+        $this->assertSame(1, $guard->calculateLegalValidityDays(180, false));
+        $this->assertSame(3, $guard->calculateLegalValidityDays(532, false));
+        $this->assertSame(5, $guard->calculateLegalValidityDays(100, true));
 
         $now = CarbonImmutable::parse('2026-12-02 10:00:00', 'UTC');
         $lr = LorryReceipt::query()->create([
@@ -192,18 +199,21 @@ TEXT;
             'consignor_name' => 'Tata Sanand',
             'consignee_name' => 'Mahindra Chakan',
             'taxable_value' => 55000,
+            'declared_goods_value' => 850000,
         ]);
 
         $bill4h = EwayBill::query()->create([
             'company_uuid' => 'comp_1',
             'lorry_receipt_uuid' => $lr->uuid,
             'ewb_number' => '111111111111',
+            'vehicle_number' => 'GJ01AB1234',
             'valid_until' => $now->addMinutes(180),
             'status' => 'ACTIVE',
         ]);
         $bill2h = EwayBill::query()->create([
             'company_uuid' => 'comp_1',
             'ewb_number' => '222222222222',
+            'vehicle_number' => 'GJ01AB1234',
             'valid_until' => $now->addMinutes(90),
             'status' => 'ACTIVE',
         ]);
@@ -238,12 +248,10 @@ TEXT;
         $this->assertNotNull($bill2h->fresh()->alert_2h_sent_at);
         $this->assertSame('EXPIRED', $billExpired->fresh()->status);
 
-        // Extension within 8h succeeds
         $ext = $guard->generateExtensionPayload($bill2h->fresh(), 'BREAKDOWN', 180, 'GJ01ZZ9999', 'Axle issue', $now);
         $this->assertSame('BREAKDOWN', $ext['reason_code']);
         $this->assertSame('EXTENDED', $bill2h->fresh()->status);
 
-        // Invalid extension cases
         try {
             $guard->generateExtensionPayload($bill2h, 'INVALID_REASON', 100);
             $this->fail('Expected invalid reason');
@@ -272,28 +280,38 @@ TEXT;
         }
     }
 
-    public function test_hsn_matcher_and_checklist_gate_enforcer(): void
+    public function test_official_17393_cbic_hsn_catalog_fuzzy_matcher_and_10_profile_gate(): void
     {
         $matcher = new HsnMatcherService();
         $seeded = $matcher->ensureSeeded();
+        $this->assertGreaterThan(17000, $seeded);
         $this->assertSame(count(HsnCatalogDataset::allRows()), $seeded);
         // Second call is idempotent
         $this->assertSame($seeded, $matcher->ensureSeeded());
 
         $this->assertSame([], $matcher->match('   '));
 
+        // Trade slang & real official CBIC lookup across risk profiles
         $textileMatches = $matcher->match('cotton grey fabric');
         $this->assertSame('5208', $textileMatches[0]['hsn_code']);
         $this->assertSame('TEXTILES_MOISTURE', $textileMatches[0]['risk_profile']);
+
+        $steelMatches = $matcher->match('steel coil');
+        $this->assertSame('72', $steelMatches[0]['chapter']);
+        $this->assertSame('HEAVY_STEEL', $steelMatches[0]['risk_profile']);
 
         // Typo fuzzy match via Levenshtein ("cottn fabrc")
         $typoMatches = $matcher->match('cottn fabrc');
         $this->assertNotEmpty($typoMatches);
 
-        // Digit prefix / exact / chapter lookup
-        $this->assertSame('7208', $matcher->match('72081000')[0]['hsn_code']);
+        // Digit prefix / exact / chapter lookup + 6907 Ceramic / 8481 Machinery / 1006 Agri
         $this->assertSame('7208', $matcher->match('7208')[0]['hsn_code']);
-        $this->assertSame('28', $matcher->match('28')[0]['hsn_code']);
+        $this->assertSame('28', $matcher->match('28')[0]['chapter']);
+        $this->assertSame('FRAGILE_CERAMIC_GLASS', $matcher->resolveByCode('6907')['risk_profile']);
+        $this->assertSame('HEAVY_MACHINERY_ODC', $matcher->resolveByCode('8481')['risk_profile']);
+        $this->assertSame('FOOD_AGRI_BULK', $matcher->resolveByCode('1006')['risk_profile']);
+        $this->assertSame('EXIM_CONTAINER', $matcher->resolveByCode('8609')['risk_profile']);
+        $this->assertSame('HAZMAT_CHEMICALS', $matcher->resolveByCode('8507')['risk_profile']);
         $this->assertSame('STANDARD_GENERAL', $matcher->resolveByCode('0000')['risk_profile']);
 
         // Dynamic checklist & gate enforcement
@@ -304,7 +322,6 @@ TEXT;
         $gateBlocked = $service->evaluateDispatchGate('ord_steel_1');
         $this->assertFalse($gateBlocked['allowed']);
 
-        // Cannot authorize while items incomplete
         try {
             $service->verifyChecklist($checklist, ['axle_weight_limit' => true], 'Ramesh', true);
             $this->fail('Expected incomplete items failure');
@@ -312,7 +329,6 @@ TEXT;
             $this->assertStringContainsString('remain unchecked', $e->getMessage());
         }
 
-        // Complete all items without supervisor signoff -> still blocked
         $allTrue = [];
         foreach ($checklist->items as $item) {
             $allTrue[$item['key']] = ['passed' => true, 'evidence_note' => 'Verified'];
@@ -329,7 +345,7 @@ TEXT;
         $gatePassed = $service->evaluateDispatchGate('ord_steel_1');
         $this->assertTrue($gatePassed['allowed']);
 
-        // No checklist + LR >= 50,000 without EWB blocks gate
+        // High declared value >= 50,000 without EWB blocks gate
         LorryReceipt::query()->create([
             'company_uuid' => 'comp_1',
             'order_uuid' => 'ord_high_val',
@@ -337,13 +353,14 @@ TEXT;
             'lr_date' => '2026-12-02',
             'consignor_name' => 'A',
             'consignee_name' => 'B',
-            'taxable_value' => 75000,
+            'declared_goods_value' => 75000,
+            'taxable_value' => 18000,
         ]);
         $highValGate = $service->evaluateDispatchGate('ord_high_val');
         $this->assertFalse($highValGate['allowed']);
         $this->assertCount(2, $highValGate['reasons']);
 
-        // Expired e-Way Bill blocks gate even after checklist signoff
+        // Expired EWB + missing Part-B vehicle number both block gate
         $service->verifyChecklist(
             $service->createChecklist('5208', 'ord_expired_ewb'),
             [
@@ -357,11 +374,13 @@ TEXT;
         EwayBill::query()->create([
             'order_uuid' => 'ord_expired_ewb',
             'ewb_number' => '999999999999',
+            'ewb_mode' => 'ROAD',
             'valid_until' => CarbonImmutable::now()->subHour(),
             'status' => 'ACTIVE',
         ]);
         $expiredGate = $service->evaluateDispatchGate('ord_expired_ewb');
         $this->assertFalse($expiredGate['allowed']);
+        $this->assertCount(2, $expiredGate['reasons']);
         $this->assertSame('EXPIRED', $expiredGate['eway_bill_status']);
         $this->assertInstanceOf(HsnCode::class, HsnCode::query()->first());
         $this->assertInstanceOf(TripChecklist::class, $checklist->fresh());

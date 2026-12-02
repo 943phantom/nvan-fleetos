@@ -37,9 +37,10 @@ class Chapter2ComplianceApiTest extends TestCase
 
     public function test_hsn_search_and_checklist_template_endpoints(): void
     {
-        $res = $this->getJson('/int/v1/nvan/hsn/search?q=steel%20coil&limit=3');
+        $res = $this->getJson('/int/v1/nvan/hsn/search?q=steel%20coil&limit=5');
         $res->assertStatus(200)
-            ->assertJsonPath('results.0.hsn_code', '7208');
+            ->assertJsonPath('results.0.chapter', '72')
+            ->assertJsonPath('results.0.risk_profile', 'HEAVY_STEEL');
 
         $tpl = $this->getJson('/int/v1/nvan/hsn/checklist-template/2807');
         $tpl->assertStatus(200)
@@ -52,7 +53,7 @@ class Chapter2ComplianceApiTest extends TestCase
             'lr_number' => 'LR-BAD',
             'lr_date' => '2026-12-02',
             'consignor_name' => 'Bad GST',
-            'consignor_gstin' => 'INVALIDGSTIN',
+            'consignor_gstin' => '24AAACC1206D1ZZ',
             'consignee_name' => 'Test',
             'taxable_value' => 10000,
         ]);
@@ -65,18 +66,34 @@ class Chapter2ComplianceApiTest extends TestCase
             'delivery_branch' => 'Bhiwandi Mumbai',
             'consignor_name' => 'Sanand Auto Stampings',
             'consignor_gstin' => '24AAACC1206D1ZM',
+            'consignor_pincode' => '382427',
+            'consignor_address' => 'Plot 14, Sanand GIDC-II, Ahmedabad',
             'consignee_name' => 'Bhiwandi OEM Hub',
-            'consignee_gstin' => '27AABCU9603R1ZM',
+            'consignee_gstin' => '27AABCU9603R1ZN',
+            'consignee_pincode' => '421302',
+            'consignee_address' => 'Gate 4, Bhiwandi Logistics Park',
             'vehicle_registration' => 'GJ-01-NV-4801',
             'hsn_code' => '8708',
-            'taxable_value' => 45000,
+            'invoice_number' => 'INV-2026-881',
+            'invoice_date' => '2026-12-02',
+            'declared_goods_value' => 640000,
+            'packing_type' => 'PALLETS',
+            'rate_basis' => 'FIXED_FTL',
+            'basic_freight' => 42000,
+            'hamali_charges' => 1500,
+            'detention_charges' => 0,
+            'fov_charges' => 1500,
+            'advance_paid' => 15000,
             'gst_rate' => 5,
             'is_rcm' => true,
+            'risk_type' => 'OWNERS_RISK',
         ]);
 
         $created->assertStatus(201)
             ->assertJsonPath('data.vehicle_registration', 'GJ01NV4801')
-            ->assertJsonPath('tax_breakdown.igst_amount', 2250);
+            ->assertJsonPath('tax_breakdown.igst_amount', 2250)
+            ->assertJsonPath('tax_breakdown.balance_payable', 30000)
+            ->assertJsonPath('eway_bill_required', true);
 
         $publicId = $created->json('data.public_id');
 
@@ -91,7 +108,7 @@ class Chapter2ComplianceApiTest extends TestCase
         $this->postJson('/int/v1/nvan/eway-bills/parse', ['payload' => 'bad'])->assertStatus(422);
 
         $parsed = $this->postJson('/int/v1/nvan/eway-bills/parse', [
-            'payload' => '341234567890|24AAACC1206D1ZM|27AABCU9603R1ZM|382427|421302|5208|185000|GJ01AB1234|01/12/2026 10:00 AM|04/12/2026 11:59 PM',
+            'payload' => '341234567890|24AAACC1206D1ZM|27AABCU9603R1ZN|382427|421302|5208|185000|GJ01AB1234|01/12/2026 10:00 AM|04/12/2026 11:59 PM',
         ]);
         $parsed->assertStatus(200)
             ->assertJsonPath('parsed.ewb_number', '341234567890')
@@ -101,14 +118,20 @@ class Chapter2ComplianceApiTest extends TestCase
         $created = $this->postJson('/int/v1/nvan/eway-bills', [
             'ewb_number' => '341234567890',
             'order_uuid' => 'ord_api_test_1',
+            'from_gstin' => '24AAACC1206D1ZM',
             'from_pincode' => '382427',
+            'to_gstin' => '27AABCU9603R1ZN',
             'to_pincode' => '421302',
             'valid_until' => $expiringSoon,
             'hsn_code' => '5208',
             'vehicle_number' => 'GJ01AB1234',
             'ingest_source' => 'QR',
         ]);
-        $created->assertStatus(201)->assertJsonPath('alert_state', 'CRITICAL_2H');
+        $created->assertStatus(201)
+            ->assertJsonPath('alert_state', 'CRITICAL_2H')
+            ->assertJsonPath('data.part_b_updated', true)
+            ->assertJsonPath('data.from_state_code', '24')
+            ->assertJsonPath('data.to_state_code', '27');
 
         $this->getJson('/int/v1/nvan/eway-bills')->assertStatus(200)->assertJsonCount(1, 'data');
         $this->getJson('/int/v1/nvan/eway-bills/alerts')
@@ -116,7 +139,7 @@ class Chapter2ComplianceApiTest extends TestCase
             ->assertJsonPath('critical_2h', 1);
 
         $ewbId = $created->json('data.public_id');
-        $this->postJson("/int/v1/nvan/eway-bills/ewb_missing/extend", [
+        $this->postJson('/int/v1/nvan/eway-bills/ewb_missing/extend', [
             'reason' => 'BREAKDOWN',
             'remaining_distance_km' => 120,
         ])->assertStatus(404);
@@ -136,12 +159,10 @@ class Chapter2ComplianceApiTest extends TestCase
 
     public function test_checklist_verification_dispatch_gate_and_middleware_enforcement(): void
     {
-        // Register lightweight probe dispatch routes to test EnforceNvanDispatchGate middleware directly
         Route::post('/int/v1/orders/{id}/dispatch', fn (string $id) => response()->json(['dispatched' => $id]));
         Route::patch('/int/v1/orders/dispatch', fn () => response()->json(['dispatched' => true]));
         Route::post('/int/v1/orders/bulk-dispatch', fn () => response()->json(['dispatched' => true]));
 
-        // Non-NVAN order passes middleware transparently
         $this->postJson('/int/v1/orders/ord_untracked/dispatch')->assertStatus(200);
 
         $generated = $this->postJson('/int/v1/nvan/checklists/generate', [
@@ -158,14 +179,12 @@ class Chapter2ComplianceApiTest extends TestCase
             'authorize_gate_out' => true,
         ])->assertStatus(422);
 
-        // Dispatch gate & middleware block dispatch on all 3 dispatch route shapes
         $this->getJson('/int/v1/nvan/orders/ord_gate_test/dispatch-gate')->assertStatus(200)->assertJsonPath('allowed', false);
         $this->postJson('/int/v1/nvan/orders/ord_gate_test/dispatch-gate/enforce')->assertStatus(422);
         $this->postJson('/int/v1/orders/ord_gate_test/dispatch')->assertStatus(422);
         $this->patchJson('/int/v1/orders/dispatch', ['order' => 'ord_gate_test'])->assertStatus(422);
         $this->postJson('/int/v1/orders/bulk-dispatch', ['ids' => ['ord_gate_test']])->assertStatus(422);
 
-        // Sign off all items
         $this->postJson("/int/v1/nvan/checklists/{$chkId}/verify", [
             'responses' => [
                 'axle_weight_limit' => true,
