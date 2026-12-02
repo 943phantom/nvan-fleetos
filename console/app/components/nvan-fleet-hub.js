@@ -46,7 +46,6 @@ export default class NvanFleetHubComponent extends Component {
     @tracked ledgerEntryType = 'DIESEL_CARD';
     @tracked ledgerAmount = '12600';
     @tracked ledgerLitres = '140';
-    @tracked lastLedgerEntry = null;
 
     @action selectTab(tab) {
         this.activeTab = tab;
@@ -181,7 +180,6 @@ export default class NvanFleetHubComponent extends Component {
                 amount: Number(this.ledgerAmount),
                 litres: Number(this.ledgerLitres),
             });
-            this.lastLedgerEntry = response.entry;
             this.activeTrip = response.trip;
             this.notifications.success('Ledger entry posted.');
         } catch (error) {

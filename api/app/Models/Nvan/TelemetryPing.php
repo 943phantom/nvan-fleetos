@@ -13,6 +13,8 @@ class TelemetryPing extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'png';
+
     protected $casts = [
         'lat' => 'float',
         'lng' => 'float',
@@ -24,9 +26,4 @@ class TelemetryPing extends Model
         'overspeed_flag' => 'boolean',
         'recorded_at' => 'datetime',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'png';
-    }
 }

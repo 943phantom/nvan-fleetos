@@ -13,6 +13,8 @@ class TripLedgerEntry extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'ldg';
+
     protected $casts = [
         'amount' => 'float',
         'litres' => 'float',
@@ -20,9 +22,4 @@ class TripLedgerEntry extends Model
         'occurred_at' => 'datetime',
         'approved' => 'boolean',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'ldg';
-    }
 }

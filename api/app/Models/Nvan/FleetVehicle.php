@@ -14,6 +14,8 @@ class FleetVehicle extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'veh';
+
     protected $casts = [
         'axle_count' => 'integer',
         'payload_capacity_mt' => 'float',
@@ -30,11 +32,6 @@ class FleetVehicle extends Model
         'last_odometer_km' => 'float',
         'meta' => 'array',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'veh';
-    }
 
     public function trips(): HasMany
     {

@@ -125,6 +125,11 @@ class Chapter3FleetApiTest extends TestCase
             'destination_lng' => 73.0483,
         ])->assertStatus(200)->assertJsonPath('language', 'hi');
 
+        $this->postJson("/int/v1/nvan/fleet/drivers/{$drvId}/dispatch-message", [
+            'trip_id' => $tripId,
+            'language' => 'mr',
+        ])->assertStatus(200)->assertJsonPath('language', 'mr');
+
         // Telemetry ping: 404 vehicle + 422 coords + 201 enter SANAND_GIDC + latest list
         $this->postJson('/int/v1/nvan/fleet/telemetry/ping', [
             'vehicle_id' => 'veh_missing',

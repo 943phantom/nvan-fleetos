@@ -15,6 +15,8 @@ class FleetTrip extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'trp';
+
     protected $casts = [
         'planned_distance_km' => 'integer',
         'gps_distance_km' => 'float',
@@ -32,11 +34,6 @@ class FleetTrip extends Model
         'dispatched_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'trp';
-    }
 
     public function vehicle(): BelongsTo
     {

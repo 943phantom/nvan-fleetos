@@ -13,6 +13,8 @@ class Geofence extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'geo';
+
     protected $casts = [
         'center_lat' => 'float',
         'center_lng' => 'float',
@@ -21,9 +23,4 @@ class Geofence extends Model
         'is_system_default' => 'boolean',
         'is_active' => 'boolean',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'geo';
-    }
 }

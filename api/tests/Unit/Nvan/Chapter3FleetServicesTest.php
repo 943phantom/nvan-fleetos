@@ -283,6 +283,8 @@ class Chapter3FleetServicesTest extends TestCase
             'lat' => 22.3072,
             'lng' => 73.1812,
             'speed_kmh' => 68,
+            'trip_uuid' => $trip->uuid,
+            'recorded_at' => '2026-12-03 08:30:00',
         ]);
         $this->assertSame('OUTSIDE', $ping4['geofence_event']);
         $this->assertGreaterThan(80.0, $trip->fresh()->gps_distance_km);
@@ -315,21 +317,23 @@ class Chapter3FleetServicesTest extends TestCase
             'origin_hub' => 'Aslali Hub',
             'destination_hub' => 'Bhiwandi',
             'planned_distance_km' => 520,
+            'dispatched_at' => '2026-12-03 07:00:00',
         ]);
         $tripNormal->gps_distance_km = 400.0;
         $tripNormal->save();
 
         $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'ADVANCE_CASH', 'amount' => 5000]);
-        $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'DIESEL_CARD', 'amount' => 9000, 'litres' => 100]);
+        $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'DIESEL_CARD', 'amount' => 9000, 'litres' => 100, 'rate_per_litre' => 90.0, 'occurred_at' => '2026-12-03 09:00:00']);
         $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'FASTAG_TOLL', 'amount' => 1850, 'plaza_or_pump_name' => 'Bharuch Toll']);
-        $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'EN_ROUTE_EXPENSE', 'category' => 'RTO_CHECKPOST', 'amount' => 6200]);
+        $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'EN_ROUTE_EXPENSE', 'category' => 'RTO_CHECKPOST', 'amount' => 6000]);
+        $ledger->addLedgerEntry($tripNormal, ['entry_type' => 'EN_ROUTE_EXPENSE', 'amount' => 200]);
 
         $auditedNormal = $ledger->recalculateAndAudit($tripNormal->fresh(), 50410, true);
         $this->assertSame('NORMAL', $auditedNormal->mileage_audit_status);
         $this->assertSame(4.0, $auditedNormal->actual_mileage_kmpl);
         $this->assertSame(1200.0, $auditedNormal->driver_settlement_balance);
         $this->assertSame('DELIVERED', $auditedNormal->status);
-        $this->assertSame(1, $auditedNormal->ledgerEntries->count() - 3);
+        $this->assertCount(5, $auditedNormal->ledgerEntries);
         $this->assertSame($vehicle->id, $auditedNormal->vehicle->id);
         $this->assertSame($driver->id, $auditedNormal->driver->id);
 

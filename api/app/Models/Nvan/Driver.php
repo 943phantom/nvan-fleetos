@@ -14,6 +14,8 @@ class Driver extends Model
 
     protected $guarded = ['id'];
 
+    public string $publicIdPrefix = 'drv';
+
     protected $casts = [
         'license_valid_until' => 'date',
         'hazmat_endorsed' => 'boolean',
@@ -24,11 +26,6 @@ class Driver extends Model
         'harsh_brake_count' => 'integer',
         'meta' => 'array',
     ];
-
-    protected static function publicIdPrefix(): string
-    {
-        return 'drv';
-    }
 
     public function trips(): HasMany
     {
