@@ -26,8 +26,10 @@ class KernelTest extends TestCase
         $method->invoke($kernel, $schedule);
 
         $events = $schedule->events();
-        $this->assertCount(1, $events);
+        $this->assertCount(2, $events);
         $this->assertStringContainsString('nvan:ewb-expiry-guard', (string) $events[0]->command);
         $this->assertSame('*/15 * * * *', $events[0]->expression);
+        $this->assertStringContainsString('nvan:fleet-compliance-alerts', (string) $events[1]->command);
+        $this->assertSame('0 2 * * *', $events[1]->expression);
     }
 }

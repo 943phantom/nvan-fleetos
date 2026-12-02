@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Nvan;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Nvan\Concerns\ResolvesNvanCompany;
 use App\Models\Nvan\EwayBill;
 use App\Models\Nvan\LorryReceipt;
 use App\Models\Nvan\TripChecklist;
@@ -18,6 +19,8 @@ use InvalidArgumentException;
 
 class ComplianceController extends Controller
 {
+    use ResolvesNvanCompany;
+
     public function __construct(
         private readonly GstAndLrCalculatorService $gstCalculator,
         private readonly EwayBillParserService $ewbParser,
@@ -360,17 +363,5 @@ class ComplianceController extends Controller
         $gate = $this->checklistService->evaluateDispatchGate($orderUuid);
 
         return response()->json($gate, $gate['allowed'] ? 200 : 422);
-    }
-
-    protected function resolveCompanyUuid(Request $request): ?string
-    {
-        $user = $request->user();
-        if ($user !== null && !empty($user->company_uuid)) {
-            return (string) $user->company_uuid;
-        }
-
-        $header = $request->header('Company-Uuid');
-
-        return is_string($header) && $header !== '' ? $header : null;
     }
 }

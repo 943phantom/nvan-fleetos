@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Nvan\ComplianceController;
+use App\Http\Controllers\Nvan\FleetOpsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('int/v1/nvan')
@@ -27,4 +28,29 @@ Route::prefix('int/v1/nvan')
         Route::post('/checklists/{id}/verify', [ComplianceController::class, 'verifyChecklist']);
         Route::get('/orders/{orderUuid}/dispatch-gate', [ComplianceController::class, 'dispatchGate']);
         Route::post('/orders/{orderUuid}/dispatch-gate/enforce', [ComplianceController::class, 'enforceOrderDispatch']);
+
+        // 3.1 Vehicle & Equipment Master Registry + Compliance Alerts
+        Route::get('/fleet/overview', [FleetOpsController::class, 'overview']);
+        Route::get('/fleet/vehicles', [FleetOpsController::class, 'listVehicles']);
+        Route::post('/fleet/vehicles', [FleetOpsController::class, 'createVehicle']);
+        Route::patch('/fleet/vehicles/{id}', [FleetOpsController::class, 'updateVehicle']);
+        Route::get('/fleet/compliance/alerts', [FleetOpsController::class, 'complianceAlerts']);
+
+        // 3.2 Driver Roster, Safety Scores & Vernacular WhatsApp/SMS Dispatch
+        Route::get('/fleet/drivers', [FleetOpsController::class, 'listDrivers']);
+        Route::post('/fleet/drivers', [FleetOpsController::class, 'createDriver']);
+        Route::post('/fleet/drivers/{id}/dispatch-message', [FleetOpsController::class, 'dispatchDriverMessage']);
+
+        // 3.3 Real-Time Telematics Pings & Indian Industrial Hub Geofences
+        Route::get('/fleet/geofences', [FleetOpsController::class, 'listGeofences']);
+        Route::post('/fleet/geofences', [FleetOpsController::class, 'createGeofence']);
+        Route::get('/fleet/telemetry/latest', [FleetOpsController::class, 'latestTelemetry']);
+        Route::post('/fleet/telemetry/ping', [FleetOpsController::class, 'ingestTelemetryPing']);
+
+        // 3.4 Trip Financials, Driver Advance Ledgers & Diesel Mileage Audit
+        Route::get('/fleet/trips', [FleetOpsController::class, 'listTrips']);
+        Route::post('/fleet/trips', [FleetOpsController::class, 'createTrip']);
+        Route::get('/fleet/trips/{id}', [FleetOpsController::class, 'showTrip']);
+        Route::post('/fleet/trips/{id}/ledger', [FleetOpsController::class, 'addTripLedgerEntry']);
+        Route::post('/fleet/trips/{id}/audit-settle', [FleetOpsController::class, 'auditAndSettleTrip']);
     });

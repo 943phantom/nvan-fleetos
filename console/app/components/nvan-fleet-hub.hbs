@@ -1,0 +1,403 @@
+<div class="nvan-fleet-hub rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-base font-semibold text-white">NVAN Asset Fleet Operations (FTL Linehaul)</h2>
+            <p class="text-xs text-zinc-400">32ft MXL / Trailers, Statutory Alerts, Vernacular Driver Dispatch, Socket Telematics &amp; Diesel Audit</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                data-test-fleet-tab="fleet"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "fleet") "bg-emerald-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "fleet")}}
+            >
+                Fleet &amp; Compliance
+            </button>
+            <button
+                type="button"
+                data-test-fleet-tab="drivers"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "drivers") "bg-emerald-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "drivers")}}
+            >
+                Drivers &amp; WhatsApp
+            </button>
+            <button
+                type="button"
+                data-test-fleet-tab="telematics"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "telematics") "bg-emerald-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "telematics")}}
+            >
+                Telematics &amp; Geofences
+            </button>
+            <button
+                type="button"
+                data-test-fleet-tab="trips"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "trips") "bg-emerald-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "trips")}}
+            >
+                Trips &amp; Diesel Audit
+            </button>
+        </div>
+    </div>
+
+    {{#if (eq this.activeTab "fleet")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-4">
+                <input
+                    type="text"
+                    aria-label="Vehicle Registration Number"
+                    data-test-vehicle-reg
+                    value={{this.registrationNumber}}
+                    placeholder="GJ01NV4801"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "registrationNumber")}}
+                />
+                <select
+                    aria-label="Vehicle Class"
+                    data-test-vehicle-class
+                    value={{this.vehicleClass}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "vehicleClass")}}
+                >
+                    <option value="32FT_MXL">32ft MXL (15 MT)</option>
+                    <option value="40FT_TRAILER">40ft Trailer (28 MT)</option>
+                    <option value="20FT_FLATBED">20ft Container Flatbed</option>
+                    <option value="40FT_FLATBED">40ft Skeletal Flatbed</option>
+                </select>
+                <input
+                    type="text"
+                    aria-label="PUC Valid Until"
+                    data-test-puc-date
+                    value={{this.pucValidUntil}}
+                    placeholder="PUC Valid YYYY-MM-DD"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "pucValidUntil")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Insurance Valid Until"
+                    data-test-ins-date
+                    value={{this.insuranceValidUntil}}
+                    placeholder="Insurance Valid YYYY-MM-DD"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "insuranceValidUntil")}}
+                />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-register-vehicle-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.registerVehicle}}
+                >
+                    Register Asset Truck
+                </button>
+                <button
+                    type="button"
+                    data-test-fleet-audit-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-200"
+                    {{on "click" this.runComplianceAudit}}
+                >
+                    Run Statutory Compliance Scan
+                </button>
+            </div>
+
+            {{#if this.createdVehicle}}
+                <div data-test-created-vehicle class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Registered <strong>{{this.createdVehicle.registration_number}}</strong> ({{this.createdVehicle.public_id}}) —
+                    {{this.createdVehicle.vehicle_class}} | Expected {{this.createdVehicle.expected_mileage_kmpl}} km/L
+                </div>
+            {{/if}}
+
+            {{#if this.complianceSummary}}
+                <div data-test-compliance-summary class="grid gap-2 md:grid-cols-4 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    <div>Total Trucks: <strong>{{this.complianceSummary.total_vehicles}}</strong></div>
+                    <div class="text-rose-400">Expired: <strong>{{this.complianceSummary.expired}}</strong></div>
+                    <div class="text-amber-400">Critical 7d: <strong>{{this.complianceSummary.critical_7d}}</strong></div>
+                    <div class="text-emerald-400">Compliant: <strong>{{this.complianceSummary.compliant}}</strong></div>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "drivers")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-4">
+                <input
+                    type="text"
+                    aria-label="Driver Full Name"
+                    data-test-driver-name
+                    value={{this.driverName}}
+                    placeholder="Driver Name"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "driverName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Driver Phone"
+                    data-test-driver-phone
+                    value={{this.driverPhone}}
+                    placeholder="+91 9825012345"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "driverPhone")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Driving License Number"
+                    data-test-driver-dl
+                    value={{this.driverLicense}}
+                    placeholder="GJ0120180012345"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "driverLicense")}}
+                />
+                <select
+                    aria-label="Preferred Language"
+                    data-test-driver-lang
+                    value={{this.preferredLanguage}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "preferredLanguage")}}
+                >
+                    <option value="gu">Gujarati (ગુજરાતી)</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="mr">Marathi (मराठी)</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-register-driver-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.registerDriver}}
+                >
+                    Onboard Driver
+                </button>
+                {{#if this.createdDriver}}
+                    <input
+                        type="text"
+                        aria-label="Trip ID for Dispatch Message"
+                        data-test-dispatch-trip-id
+                        value={{this.dispatchTripId}}
+                        placeholder="Trip Public ID (trp_...)"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "dispatchTripId")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-send-dispatch-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.sendVernacularDispatch}}
+                    >
+                        Generate WhatsApp Dispatch
+                    </button>
+                {{/if}}
+            </div>
+
+            {{#if this.createdDriver}}
+                <div data-test-created-driver class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Driver: <strong>{{this.createdDriver.full_name}}</strong> ({{this.createdDriver.public_id}}) —
+                    Safety Score: <strong>{{this.createdDriver.safety_score}}</strong>
+                </div>
+            {{/if}}
+
+            {{#if this.dispatchPreview}}
+                <div data-test-dispatch-preview class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs space-y-1">
+                    <div>{{this.dispatchPreview.message}}</div>
+                    <a
+                        href={{this.dispatchPreview.whatsapp_deep_link}}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-block text-emerald-400 underline"
+                    >
+                        Open WhatsApp Dispatch Link
+                    </a>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "telematics")}}
+        <div class="mt-4 space-y-4">
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-load-geofences-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-200"
+                    {{on "click" this.loadGeofences}}
+                >
+                    Load NH-48 &amp; Port Geofences
+                </button>
+            </div>
+
+            {{#if this.geofences.length}}
+                <div data-test-geofence-list class="grid gap-2 md:grid-cols-2">
+                    {{#each this.geofences as |zone|}}
+                        <div class="rounded-lg border border-zinc-800 bg-zinc-900/70 p-2.5 text-xs">
+                            <span class="font-semibold text-emerald-400">{{zone.code}}</span> — {{zone.name}} (Limit: {{zone.speed_limit_kmh}} km/h)
+                        </div>
+                    {{/each}}
+                </div>
+            {{/if}}
+
+            <div class="grid gap-3 md:grid-cols-4">
+                <input
+                    type="text"
+                    aria-label="Vehicle Public ID"
+                    data-test-ping-vehicle
+                    value={{this.telemetryVehicleId}}
+                    placeholder="veh_..."
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "telemetryVehicleId")}}
+                />
+                <input
+                    type="text"
+                    aria-label="GPS Latitude"
+                    data-test-ping-lat
+                    value={{this.telemetryLat}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "telemetryLat")}}
+                />
+                <input
+                    type="text"
+                    aria-label="GPS Longitude"
+                    data-test-ping-lng
+                    value={{this.telemetryLng}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "telemetryLng")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Speed km/h"
+                    data-test-ping-speed
+                    value={{this.telemetrySpeed}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "telemetrySpeed")}}
+                />
+            </div>
+
+            <button
+                type="button"
+                data-test-send-ping-btn
+                disabled={{this.isBusy}}
+                class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                {{on "click" this.submitTelemetryPing}}
+            >
+                Ingest Socket Telemetry Ping
+            </button>
+
+            {{#if this.lastPingResult}}
+                <div data-test-ping-result class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Event: <strong>{{this.lastPingResult.geofence_event}}</strong>
+                    ({{this.lastPingResult.event_zone_code}}) | Overspeed:
+                    <strong>{{if this.lastPingResult.overspeed_flag "YES" "NO"}}</strong>
+                </div>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-3">
+                <input
+                    type="text"
+                    aria-label="Trip Number"
+                    data-test-trip-number
+                    value={{this.tripNumber}}
+                    placeholder="TRIP-NH48-01"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "tripNumber")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Trip Vehicle ID"
+                    data-test-trip-vehicle
+                    value={{this.tripVehicleId}}
+                    placeholder="veh_..."
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "tripVehicleId")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Planned Distance km"
+                    data-test-trip-distance
+                    value={{this.plannedDistanceKm}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "plannedDistanceKm")}}
+                />
+            </div>
+
+            <button
+                type="button"
+                data-test-create-trip-btn
+                disabled={{this.isBusy}}
+                class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                {{on "click" this.createFleetTrip}}
+            >
+                Dispatch Linehaul Trip
+            </button>
+
+            {{#if this.activeTrip}}
+                <div class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs space-y-3">
+                    <div data-test-trip-summary>
+                        Trip <strong>{{this.activeTrip.trip_number}}</strong> ({{this.activeTrip.public_id}}) —
+                        Audit: <strong>{{this.activeTrip.mileage_audit_status}}</strong> |
+                        Settlement: Rs. <strong>{{this.activeTrip.driver_settlement_balance}}</strong>
+                    </div>
+
+                    <div class="grid gap-2 md:grid-cols-3">
+                        <select
+                            aria-label="Ledger Entry Type"
+                            data-test-ledger-type
+                            value={{this.ledgerEntryType}}
+                            class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                            {{on "change" (fn this.updateField "ledgerEntryType")}}
+                        >
+                            <option value="DIESEL_CARD">Diesel Card / Fuel Slip</option>
+                            <option value="FASTAG_TOLL">FASTag Toll Debit</option>
+                            <option value="ADVANCE_CASH">Driver Cash Advance</option>
+                            <option value="EN_ROUTE_EXPENSE">En-Route Expense</option>
+                        </select>
+                        <input
+                            type="text"
+                            aria-label="Ledger Amount"
+                            data-test-ledger-amount
+                            value={{this.ledgerAmount}}
+                            class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                            {{on "input" (fn this.updateField "ledgerAmount")}}
+                        />
+                        <input
+                            type="text"
+                            aria-label="Fuel Litres"
+                            data-test-ledger-litres
+                            value={{this.ledgerLitres}}
+                            class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                            {{on "input" (fn this.updateField "ledgerLitres")}}
+                        />
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            data-test-add-ledger-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white"
+                            {{on "click" this.recordLedgerEntry}}
+                        >
+                            Post Advance / Fuel / FASTag
+                        </button>
+                        <button
+                            type="button"
+                            data-test-audit-trip-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white"
+                            {{on "click" this.auditAndSettleTrip}}
+                        >
+                            Audit Diesel Mileage &amp; Settle
+                        </button>
+                    </div>
+                </div>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>

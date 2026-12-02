@@ -16,6 +16,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('nvan:ewb-expiry-guard')->everyFifteenMinutes()->withoutOverlapping();
+        $schedule->command('nvan:fleet-compliance-alerts')->dailyAt('02:00')->withoutOverlapping();
     }
 
     /**
