@@ -136,9 +136,11 @@ class HsnMatcherService
         if ($digitsOnly !== '') {
             $prefix2 = substr($digitsOnly, 0, 2);
             $prefix4 = strlen($digitsOnly) >= 4 ? substr($digitsOnly, 0, 4) : $prefix2;
+            $prefix6 = strlen($digitsOnly) >= 6 ? substr($digitsOnly, 0, 6) : $prefix4;
 
-            return $query->where(function ($q) use ($digitsOnly, $prefix4, $prefix2) {
+            return $query->where(function ($q) use ($digitsOnly, $prefix6, $prefix4, $prefix2) {
                 $q->where('hsn_code', 'like', $digitsOnly . '%')
+                    ->orWhere('hsn_code', $prefix6)
                     ->orWhere('hsn_code', $prefix4)
                     ->orWhere('hsn_code', $prefix2);
             })->limit(150)->get();
