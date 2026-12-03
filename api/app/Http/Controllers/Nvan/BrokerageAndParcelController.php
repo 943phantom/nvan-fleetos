@@ -70,9 +70,10 @@ class BrokerageAndParcelController extends Controller
             'owner_name' => ['nullable', 'string', 'max:191'],
             'phone' => ['required', 'string', 'max:32'],
             'whatsapp_number' => ['nullable', 'string', 'max:32'],
-            'pan_number' => ['required', 'string', 'max:16'],
+            'pan_number' => ['nullable', 'string', 'max:16'],
+            'spot_no_pan_override' => ['nullable', 'boolean'],
             'gstin' => ['nullable', 'string', 'max:15'],
-            'tds_section' => ['nullable', 'in:194C_1PCT,194C_2PCT,FORM_197_EXEMPT'],
+            'tds_section' => ['nullable', 'in:194C_1PCT,194C_2PCT,FORM_197_EXEMPT,206AA_20PCT'],
             'form_197_certificate_no' => ['nullable', 'string', 'max:64'],
             'form_197_valid_until' => ['nullable', 'date'],
             'bank_account_holder' => ['nullable', 'string', 'max:191'],
@@ -82,7 +83,11 @@ class BrokerageAndParcelController extends Controller
             'vehicle_registrations' => ['nullable', 'array'],
         ]);
 
-        if (!$this->brokerage->isValidPan($validated['pan_number'])) {
+        $spotOverride = (bool) ($validated['spot_no_pan_override'] ?? false);
+        $rawPan = trim((string) ($validated['pan_number'] ?? ''));
+        $hasValidPan = $rawPan !== '' && $this->brokerage->isValidPan($rawPan);
+
+        if (!$hasValidPan && !$spotOverride) {
             return response()->json(['error' => 'Invalid Indian Income Tax PAN format.'], 422);
         }
 
@@ -90,27 +95,55 @@ class BrokerageAndParcelController extends Controller
             return response()->json(['error' => 'Invalid Indian bank IFSC code.'], 422);
         }
 
-        $tdsSection = (string) ($validated['tds_section'] ?? '194C_1PCT');
+        $tdsSection = $hasValidPan ? (string) ($validated['tds_section'] ?? '194C_1PCT') : '206AA_20PCT';
         $tdsRate = $this->brokerage->resolveTdsRatePct(
             $tdsSection,
             $validated['form_197_certificate_no'] ?? null,
-            $validated['form_197_valid_until'] ?? null
+            $validated['form_197_valid_until'] ?? null,
+            null,
+            $hasValidPan
         );
+
+        unset($validated['spot_no_pan_override']);
 
         $broker = MarketBroker::query()->create(array_merge($validated, [
             'company_uuid' => $this->resolveCompanyUuid($request),
             'vendor_type' => $validated['vendor_type'] ?? 'FLEET_OWNER',
             'phone' => $this->driverRoster->normalizeIndianPhone($validated['phone']),
             'whatsapp_number' => $this->driverRoster->normalizeIndianPhone($validated['whatsapp_number'] ?? $validated['phone']),
-            'pan_number' => strtoupper(trim($validated['pan_number'])),
+            'pan_number' => $hasValidPan ? strtoupper($rawPan) : 'PANNOTAVBL',
             'bank_ifsc' => !empty($validated['bank_ifsc']) ? strtoupper(trim($validated['bank_ifsc'])) : null,
             'tds_section' => $tdsSection,
             'tds_rate_pct' => $tdsRate,
-            'kyc_verified' => true,
+            'kyc_verified' => $hasValidPan,
             'status' => 'ACTIVE',
         ]));
 
         return response()->json(['data' => $broker], 201);
+    }
+
+    public function updateBrokerStatus(Request $request, string $id): JsonResponse
+    {
+        $broker = MarketBroker::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+        if ($broker === null) {
+            return response()->json(['error' => 'Market broker not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:ACTIVE,SUSPENDED'],
+            'blacklist_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validated['status'] === 'SUSPENDED' && trim((string) ($validated['blacklist_reason'] ?? '')) === '') {
+            return response()->json(['error' => 'A blacklist_reason is required when suspending a broker.'], 422);
+        }
+
+        $broker->update([
+            'status' => $validated['status'],
+            'blacklist_reason' => $validated['status'] === 'SUSPENDED' ? trim((string) $validated['blacklist_reason']) : null,
+        ]);
+
+        return response()->json(['data' => $broker->fresh()]);
     }
 
     public function listIndents(Request $request): JsonResponse
@@ -145,6 +178,7 @@ class BrokerageAndParcelController extends Controller
             'customer_billing_terms' => ['nullable', 'in:TOPAY,TBB,PAID,CREDIT_30D'],
             'lorry_hire_rate' => ['required', 'numeric', 'min:1'],
             'advance_pct' => ['nullable', 'numeric', 'min:0', 'max:95'],
+            'allow_loss_leader' => ['nullable', 'boolean'],
         ]);
 
         $broker = MarketBroker::query()
@@ -167,14 +201,67 @@ class BrokerageAndParcelController extends Controller
         return response()->json(['data' => $indent->load('broker')], 201);
     }
 
-    public function generateLhc(Request $request, string $id): JsonResponse|Response
+    public function swapVehicle(Request $request, string $id): JsonResponse
     {
-        $indent = BrokerageIndent::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+        $indent = $this->findIndent($id);
         if ($indent === null) {
             return response()->json(['error' => 'Brokerage indent not found.'], 404);
         }
 
-        $result = $this->brokerage->generateLhc($indent, (bool) $request->boolean('dispatch_webhook', false));
+        $validated = $request->validate([
+            'vehicle_registration' => ['required', 'string', 'max:32'],
+            'reason' => ['required', 'string', 'max:255'],
+            'driver_name' => ['nullable', 'string', 'max:191'],
+            'driver_phone' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        try {
+            $updated = $this->brokerage->swapVehicle(
+                $indent,
+                $validated['vehicle_registration'],
+                $validated['reason'],
+                $validated['driver_name'] ?? null,
+                $validated['driver_phone'] ?? null
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
+    }
+
+    public function cancelIndent(Request $request, string $id): JsonResponse
+    {
+        $indent = $this->findIndent($id);
+        if ($indent === null) {
+            return response()->json(['error' => 'Brokerage indent not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $updated = $this->brokerage->cancelIndent($indent, $validated['reason']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
+    }
+
+    public function generateLhc(Request $request, string $id): JsonResponse|Response
+    {
+        $indent = $this->findIndent($id);
+        if ($indent === null) {
+            return response()->json(['error' => 'Brokerage indent not found.'], 404);
+        }
+
+        try {
+            $result = $this->brokerage->generateLhc($indent, (bool) $request->boolean('dispatch_webhook', false));
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
 
         if ($request->query('format') === 'html') {
             return response($result['document_html'], 200, ['Content-Type' => 'text/html; charset=UTF-8']);
@@ -185,17 +272,18 @@ class BrokerageAndParcelController extends Controller
 
     public function recordSettlement(Request $request, string $id): JsonResponse
     {
-        $indent = BrokerageIndent::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+        $indent = $this->findIndent($id);
         if ($indent === null) {
             return response()->json(['error' => 'Brokerage indent not found.'], 404);
         }
 
         $validated = $request->validate([
-            'settlement_stage' => ['required', 'in:ADVANCE,BALANCE,DETENTION_ADJUSTMENT'],
+            'settlement_stage' => ['required', 'in:ADVANCE,BALANCE,DETENTION_ADJUSTMENT,CLAIM_DEDUCTION'],
             'payment_mode' => ['nullable', 'in:IMPS,UPI,NEFT,FUEL_CARD,CASH'],
             'utr_reference' => ['nullable', 'string', 'max:96'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'notes' => ['nullable', 'string', 'max:255'],
+            'bypass_advance_cap' => ['nullable', 'boolean'],
         ]);
 
         try {
@@ -210,9 +298,29 @@ class BrokerageAndParcelController extends Controller
         ], 201);
     }
 
+    public function disputePod(Request $request, string $id): JsonResponse
+    {
+        $indent = $this->findIndent($id);
+        if ($indent === null) {
+            return response()->json(['error' => 'Brokerage indent not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'notes' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $updated = $this->brokerage->disputePod($indent, $validated['notes']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
+    }
+
     public function approvePod(Request $request, string $id): JsonResponse
     {
-        $indent = BrokerageIndent::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+        $indent = $this->findIndent($id);
         if ($indent === null) {
             return response()->json(['error' => 'Brokerage indent not found.'], 404);
         }
@@ -260,6 +368,7 @@ class BrokerageAndParcelController extends Controller
             'length_cm' => ['nullable', 'numeric', 'min:0'],
             'width_cm' => ['nullable', 'numeric', 'min:0'],
             'height_cm' => ['nullable', 'numeric', 'min:0'],
+            'min_chargeable_weight_kg' => ['nullable', 'numeric', 'min:0'],
             'freight_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_mode' => ['nullable', 'in:PAID,TOPAY,TBB'],
         ]);
@@ -273,7 +382,7 @@ class BrokerageAndParcelController extends Controller
 
     public function sortParcel(Request $request, string $id): JsonResponse
     {
-        $parcel = ParcelBooking::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+        $parcel = $this->findParcel($id);
         if ($parcel === null) {
             return response()->json(['error' => 'Parcel booking not found.'], 404);
         }
@@ -285,6 +394,72 @@ class BrokerageAndParcelController extends Controller
         return response()->json([
             'data' => $this->crossDock->assignCrossDockBin($parcel, $validated['cross_dock_bin']),
         ]);
+    }
+
+    public function uninterlineParcel(Request $request, string $id): JsonResponse
+    {
+        $parcel = $this->findParcel($id);
+        if ($parcel === null) {
+            return response()->json(['error' => 'Parcel booking not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $updated = $this->crossDock->uninterlineParcel($parcel, $validated['notes'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
+    }
+
+    public function markParcelException(Request $request, string $id): JsonResponse
+    {
+        $parcel = $this->findParcel($id);
+        if ($parcel === null) {
+            return response()->json(['error' => 'Parcel booking not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:DAMAGED,SHORT_RECEIVED,ON_HOLD'],
+            'notes' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $updated = $this->crossDock->markException($parcel, $validated['status'], $validated['notes']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
+    }
+
+    public function deliverParcel(Request $request, string $id): JsonResponse
+    {
+        $parcel = $this->findParcel($id);
+        if ($parcel === null) {
+            return response()->json(['error' => 'Parcel booking not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'receiver_name' => ['required', 'string', 'max:191'],
+            'cod_collected_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        try {
+            $updated = $this->crossDock->deliverParcel(
+                $parcel,
+                $validated['receiver_name'],
+                (float) ($validated['cod_collected_amount'] ?? 0)
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $updated]);
     }
 
     public function interlineParcels(Request $request): JsonResponse
@@ -311,5 +486,15 @@ class BrokerageAndParcelController extends Controller
         }
 
         return response()->json($manifest);
+    }
+
+    private function findIndent(string $id): ?BrokerageIndent
+    {
+        return BrokerageIndent::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
+    }
+
+    private function findParcel(string $id): ?ParcelBooking
+    {
+        return ParcelBooking::query()->where('public_id', $id)->orWhere('uuid', $id)->first();
     }
 }

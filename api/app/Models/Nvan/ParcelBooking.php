@@ -25,8 +25,10 @@ class ParcelBooking extends Model
         'volumetric_weight_kg' => 'float',
         'chargeable_weight_kg' => 'float',
         'freight_amount' => 'float',
+        'cod_collected_amount' => 'float',
         'sorted_at' => 'datetime',
         'dispatched_at' => 'datetime',
+        'delivered_at' => 'datetime',
     ];
 
     public function interlinedTrip(): BelongsTo

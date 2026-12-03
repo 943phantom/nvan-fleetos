@@ -36,6 +36,10 @@ export default class NvanBrokerageHubComponent extends Component {
     @tracked settlementAmount = '36000';
     @tracked utrReference = '';
     @tracked podApproverName = '';
+    @tracked swapVehicleReg = '';
+    @tracked swapReason = '';
+    @tracked cancelReason = '';
+    @tracked podDisputeNotes = '';
 
     // 4.5 LTL Parcel Counter & Cross-Dock
     @tracked bookingHub = 'ASLALI_HUB';
@@ -45,8 +49,21 @@ export default class NvanBrokerageHubComponent extends Component {
     @tracked actualWeightKg = '42';
     @tracked crossDockBin = 'ASL-SURAT-01';
     @tracked interlineTripId = '';
+    @tracked parcelReceiverName = '';
+    @tracked codCollectedAmount = '0';
     @tracked activeParcel = null;
     @tracked interlineManifest = null;
+
+    async runTask(fn) {
+        this.isBusy = true;
+        try {
+            await fn();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
 
     @action selectTab(tab) {
         this.activeTab = tab;
@@ -57,28 +74,23 @@ export default class NvanBrokerageHubComponent extends Component {
     }
 
     @action async registerBroker() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post('nvan/brokerage/brokers', {
                 vendor_name: this.vendorName,
                 phone: this.vendorPhone,
                 pan_number: this.panNumber,
                 bank_ifsc: this.bankIfsc,
                 tds_section: this.tdsSection,
+                spot_no_pan_override: this.tdsSection === '206AA_20PCT',
             });
             this.createdBroker = response.data;
             this.brokerId = response.data.public_id;
             this.notifications.success(`Broker ${response.data.vendor_name} verified.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
     }
 
     @action async createIndent() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post('nvan/brokerage/indents', {
                 indent_number: this.indentNumber,
                 broker_id: this.brokerId,
@@ -91,29 +103,40 @@ export default class NvanBrokerageHubComponent extends Component {
             });
             this.activeIndent = response.data;
             this.notifications.success(`Margin locked: Rs. ${response.data.gross_margin_amount}`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
+    }
+
+    @action async swapIndentVehicle() {
+        await this.runTask(async () => {
+            const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/swap-vehicle`, {
+                vehicle_registration: this.swapVehicleReg,
+                reason: this.swapReason,
+            });
+            this.activeIndent = response.data;
+            this.notifications.success(`Transshipped onto ${response.data.vehicle_registration}.`);
+        });
+    }
+
+    @action async cancelActiveIndent() {
+        await this.runTask(async () => {
+            const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/cancel`, {
+                reason: this.cancelReason,
+            });
+            this.activeIndent = response.data;
+            this.notifications.success(`Indent ${response.data.indent_number} cancelled.`);
+        });
     }
 
     @action async generateLhc() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/lhc`, {});
             this.lhcResult = response;
             this.notifications.success(`LHC ${response.lhc_number} issued.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
     }
 
     @action async postSettlement() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/settlements`, {
                 settlement_stage: this.settlementStage,
                 payment_mode: this.paymentMode,
@@ -122,31 +145,31 @@ export default class NvanBrokerageHubComponent extends Component {
             });
             this.activeIndent = response.indent;
             this.notifications.success(`${this.settlementStage} settlement recorded.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
+    }
+
+    @action async flagPodDispute() {
+        await this.runTask(async () => {
+            const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/dispute-pod`, {
+                notes: this.podDisputeNotes,
+            });
+            this.activeIndent = response.data;
+            this.notifications.success('POD disputed — balance remains locked.');
+        });
     }
 
     @action async approvePodUnlock() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/brokerage/indents/${this.activeIndent.public_id}/approve-pod`, {
                 approved_by: this.podApproverName,
             });
             this.activeIndent = response.data;
             this.notifications.success('POD approved — balance payout unlocked.');
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
     }
 
     @action async bookCounterParcel() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post('nvan/parcels', {
                 booking_hub: this.bookingHub,
                 destination_hub: this.parcelDestHub,
@@ -156,41 +179,38 @@ export default class NvanBrokerageHubComponent extends Component {
             });
             this.activeParcel = response.data;
             this.notifications.success(`Parcel token ${response.data.token_number} booked.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
     }
 
     @action async sortParcelIntoBin() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/parcels/${this.activeParcel.public_id}/sort`, {
                 cross_dock_bin: this.crossDockBin,
             });
             this.activeParcel = response.data;
             this.notifications.success(`Sorted into bin ${response.data.cross_dock_bin}.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
     }
 
     @action async interlineParcel() {
-        this.isBusy = true;
-        try {
+        await this.runTask(async () => {
             const response = await this.fetch.post('nvan/parcels/interline', {
                 parcel_ids: [this.activeParcel.public_id],
                 trip_id: this.interlineTripId,
             });
             this.interlineManifest = response;
             this.notifications.success(`Interlined onto trip ${response.trip_number}.`);
-        } catch (error) {
-            this.notifications.serverError(error);
-        } finally {
-            this.isBusy = false;
-        }
+        });
+    }
+
+    @action async markParcelDelivered() {
+        await this.runTask(async () => {
+            const response = await this.fetch.post(`nvan/parcels/${this.activeParcel.public_id}/deliver`, {
+                receiver_name: this.parcelReceiverName,
+                cod_collected_amount: Number(this.codCollectedAmount),
+            });
+            this.activeParcel = response.data;
+            this.notifications.success(`Parcel ${response.data.token_number} delivered.`);
+        });
     }
 }

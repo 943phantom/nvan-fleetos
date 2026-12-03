@@ -1,38 +1,18 @@
 <div id="hero">
   <p align="center" dir="auto">
-    <a href="https://fleetbase.io" rel="nofollow">
-      <img src="https://user-images.githubusercontent.com/58805033/191936702-fed04b0f-7966-4041-96d0-95e27bf98248.png" alt="Fleetbase logo" width="500" height="120" style="max-width: 100%;">
-    </a>
-  </p>
-  <p align="center" dir="auto">
-    <a href="https://trendshift.io/repositories/1160?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-1160" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/1160" alt="fleetbase%2Ffleetbase | Trendshift" width="250" height="55"/></a>
-  </p>
-  <p align="center" dir="auto">
-    <a href="https://github.com/fleetbase/fleetbase/blob/main/LICENSE.md"><img src="https://img.shields.io/github/license/fleetbase/fleetbase" alt="License"></a>
-    <a href="https://github.com/fleetbase/fleetbase/releases"><img src="https://img.shields.io/github/v/release/fleetbase/fleetbase" alt="Latest Release"></a>
-    <a href="https://codecov.io/gh/fleetbase/fleetbase"><img src="https://codecov.io/gh/fleetbase/fleetbase/branch/main/graph/badge.svg" alt="Coverage"></a>
-    <a href="https://github.com/fleetbase/fleetbase/stargazers"><img src="https://img.shields.io/github/stars/fleetbase/fleetbase?style=social" alt="GitHub Stars"></a>
-    <a href="https://discord.gg/V7RVWRQ2Wm"><img src="https://img.shields.io/discord/699834923032248430?logo=discord&label=Discord" alt="Discord"></a>
+    <strong>NVAN FleetOS — Shreenath Cargo Movers</strong>
   </p>
   <p align="center" dir="auto">
     <strong>Open-source logistics and supply chain operating system</strong>
     <br>
-    <a href="https://www.fleetbase.io/docs" rel="nofollow">Documentation</a>
-    ·
-    <a href="https://www.fleetbase.io/docs/api" rel="nofollow">API Reference</a>
-    ·
-    <a href="https://console.fleetbase.io/onboard" rel="nofollow">Try Fleetbase Cloud</a>
-    ·
-    <a href="https://tally.so/r/3NBpAW" rel="nofollow">Book a Demo</a>
-    ·
-    <a href="https://discord.gg/V7RVWRQ2Wm" rel="nofollow">Discord</a>
+    <a href="https://fleetos.9er.me" rel="nofollow">Live FleetOS Console</a>
   </p>
   <hr />
 </div>
 
-## What is Fleetbase?
+## What is FleetOS?
 
-Fleetbase is an open-source, modular operating system for logistics and supply chain operations. It covers dispatch, fleet management, live tracking, commerce, warehousing, and finance in one platform, with a REST API, webhooks, and an extension system for everything else. Run it on your own infrastructure or use [Fleetbase Cloud](https://console.fleetbase.io/onboard).
+FleetOS (built on the open-source Fleetbase architecture) is a modular operating system for Indian road freight, market truck brokerage, GST/e-Way Bill compliance, telematics, and cross-dock parcel operations — running at [https://fleetos.9er.me](https://fleetos.9er.me).
 
 <p align="center" dir="auto">
   <img src="https://fleetbase.io/images/screenshots/fleet-ops/fleet-ops-order-details-multi-stop.webp" alt="A multi-waypoint order in Fleet-Ops, showing the route on a map beside the order's activity, driver, and vehicle details" width="1200" style="max-width: 100%;" />

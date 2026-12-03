@@ -10,8 +10,14 @@ use InvalidArgumentException;
 
 class ParcelCrossDockService
 {
+    public const VALID_EXCEPTION_STATUSES = [
+        'DAMAGED',
+        'SHORT_RECEIVED',
+        'ON_HOLD',
+    ];
+
     /**
-     * Book an LTL parcel at a counter hub with counter token, barcode, and volumetric weight calculation.
+     * Book an LTL parcel at a counter hub with minimum billing weight floor & volumetric calculation.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -24,6 +30,7 @@ class ParcelCrossDockService
 
         $packages = max(1, (int) ($payload['packages_count'] ?? 1));
         $actualWeight = max(0.1, round((float) $payload['actual_weight_kg'], 2));
+        $minFloor = max(0.0, round((float) ($payload['min_chargeable_weight_kg'] ?? 0.0), 2));
         $len = max(0.0, (float) ($payload['length_cm'] ?? 0));
         $wid = max(0.0, (float) ($payload['width_cm'] ?? 0));
         $hei = max(0.0, (float) ($payload['height_cm'] ?? 0));
@@ -31,7 +38,7 @@ class ParcelCrossDockService
         $volumetric = ($len > 0 && $wid > 0 && $hei > 0)
             ? round((($len * $wid * $hei) / 5000.0) * $packages, 2)
             : 0.0;
-        $chargeable = max($actualWeight, $volumetric);
+        $chargeable = max($actualWeight, $volumetric, $minFloor);
 
         return ParcelBooking::query()->create([
             'company_uuid' => $payload['company_uuid'] ?? null,
@@ -114,5 +121,57 @@ class ParcelCrossDockService
             'total_chargeable_weight_kg' => round($totalWeight, 2),
             'dispatched_at' => $now->toIso8601String(),
         ];
+    }
+
+    /**
+     * Offload / de-manifest a parcel back to its cross-dock bin if scanned onto the wrong truck or capacity overflowed.
+     */
+    public function uninterlineParcel(ParcelBooking $parcel, ?string $notes = null): ParcelBooking
+    {
+        $parcel->interlined_trip_uuid = null;
+        $parcel->dispatched_at = null;
+        $parcel->status = $parcel->cross_dock_bin !== null ? 'SORTED_IN_BIN' : 'BOOKED';
+        if ($notes !== null) {
+            $parcel->exception_notes = trim($notes);
+        }
+        $parcel->save();
+
+        return $parcel;
+    }
+
+    /**
+     * Log a cross-dock exception (DAMAGED, SHORT_RECEIVED, ON_HOLD).
+     */
+    public function markException(ParcelBooking $parcel, string $status, string $notes): ParcelBooking
+    {
+        $upper = strtoupper(trim($status));
+        if (!in_array($upper, self::VALID_EXCEPTION_STATUSES, true)) {
+            throw new InvalidArgumentException("Invalid parcel exception status: {$status}");
+        }
+
+        $parcel->status = $upper;
+        $parcel->exception_notes = trim($notes);
+        $parcel->save();
+
+        return $parcel;
+    }
+
+    /**
+     * Mark parcel delivered with receiver sign-off and strict TOPAY freight collection check.
+     */
+    public function deliverParcel(ParcelBooking $parcel, string $receiverName, float $codCollectedAmount = 0.0): ParcelBooking
+    {
+        $collected = round($codCollectedAmount, 2);
+        if ($parcel->payment_mode === 'TOPAY' && ($collected + 0.01) < (float) $parcel->freight_amount) {
+            throw new InvalidArgumentException('TOPAY freight amount must be collected in full before marking parcel delivered.');
+        }
+
+        $parcel->receiver_name = trim($receiverName);
+        $parcel->cod_collected_amount = $collected;
+        $parcel->delivered_at = CarbonImmutable::now();
+        $parcel->status = 'DELIVERED';
+        $parcel->save();
+
+        return $parcel;
     }
 }

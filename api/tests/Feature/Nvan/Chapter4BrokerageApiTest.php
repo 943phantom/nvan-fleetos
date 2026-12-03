@@ -186,6 +186,125 @@ class Chapter4BrokerageApiTest extends TestCase
             ->assertJsonPath('parcels_total', 1);
     }
 
+    public function test_contingency_endpoints_spot_no_pan_suspend_swap_dispute_cancel_and_parcel_exceptions(): void
+    {
+        // Spot no-PAN override -> Section 206AA 20% TDS
+        $spotBrokerRes = $this->postJson('/int/v1/nvan/brokerage/brokers', [
+            'vendor_name' => 'Spot No PAN Operator',
+            'phone' => '9825011999',
+            'spot_no_pan_override' => true,
+        ]);
+        $spotBrokerRes->assertStatus(201)
+            ->assertJsonPath('data.pan_number', 'PANNOTAVBL')
+            ->assertJsonPath('data.tds_section', '206AA_20PCT')
+            ->assertJsonPath('data.tds_rate_pct', 20);
+        $spotBrokerId = $spotBrokerRes->json('data.public_id');
+
+        // Broker status suspend/reactivate + 404 + missing reason 422
+        $this->postJson('/int/v1/nvan/brokerage/brokers/brk_missing/status', ['status' => 'SUSPENDED', 'blacklist_reason' => 'x'])->assertStatus(404);
+        $this->postJson("/int/v1/nvan/brokerage/brokers/{$spotBrokerId}/status", ['status' => 'SUSPENDED'])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/brokerage/brokers/{$spotBrokerId}/status", [
+            'status' => 'SUSPENDED',
+            'blacklist_reason' => 'Pending shortage dispute',
+        ])->assertStatus(200)->assertJsonPath('data.status', 'SUSPENDED');
+
+        // Suspended broker cannot accept indents
+        $this->postJson('/int/v1/nvan/brokerage/indents', [
+            'indent_number' => 'IND-BLK-1',
+            'broker_id' => $spotBrokerId,
+            'customer_name' => 'Cust',
+            'origin_hub' => 'A',
+            'destination_hub' => 'B',
+            'vehicle_registration' => 'GJ01AB1234',
+            'customer_rate' => 50000,
+            'lorry_hire_rate' => 40000,
+        ])->assertStatus(422);
+
+        $this->postJson("/int/v1/nvan/brokerage/brokers/{$spotBrokerId}/status", ['status' => 'ACTIVE'])->assertStatus(200);
+
+        // Loss-leader 422 then allowed with allow_loss_leader
+        $this->postJson('/int/v1/nvan/brokerage/indents', [
+            'indent_number' => 'IND-CONT-API',
+            'broker_id' => $spotBrokerId,
+            'customer_name' => 'Cust',
+            'origin_hub' => 'A',
+            'destination_hub' => 'B',
+            'vehicle_registration' => 'GJ01AB1234',
+            'customer_rate' => 40000,
+            'lorry_hire_rate' => 45000,
+        ])->assertStatus(422);
+
+        $indRes = $this->postJson('/int/v1/nvan/brokerage/indents', [
+            'indent_number' => 'IND-CONT-API',
+            'broker_id' => $spotBrokerId,
+            'customer_name' => 'Cust',
+            'origin_hub' => 'A',
+            'destination_hub' => 'B',
+            'vehicle_registration' => 'GJ01AB1234',
+            'customer_rate' => 40000,
+            'lorry_hire_rate' => 45000,
+            'allow_loss_leader' => true,
+        ])->assertStatus(201);
+        $indId = $indRes->json('data.public_id');
+
+        // Swap vehicle 404, 422, 200
+        $this->postJson('/int/v1/nvan/brokerage/indents/ind_missing/swap-vehicle', ['vehicle_registration' => 'RJ14TC1122', 'reason' => 'x'])->assertStatus(404);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/swap-vehicle", ['vehicle_registration' => 'BAD', 'reason' => 'Breakdown'])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/swap-vehicle", [
+            'vehicle_registration' => 'RJ14TC1122',
+            'reason' => 'Axle breakdown',
+        ])->assertStatus(200)->assertJsonPath('data.original_vehicle_registration', 'GJ01AB1234');
+
+        // Dispute POD 404, 200 & Claim Deduction 201 & Cancel 404, 200
+        $this->postJson('/int/v1/nvan/brokerage/indents/ind_missing/dispute-pod', ['notes' => 'Damaged'])->assertStatus(404);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/dispute-pod", ['notes' => '1 drum leaking'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'POD_DISPUTED');
+
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/settlements", [
+            'settlement_stage' => 'CLAIM_DEDUCTION',
+            'amount' => 1000,
+            'notes' => 'Drum leakage recovery',
+        ])->assertStatus(201);
+
+        $this->postJson('/int/v1/nvan/brokerage/indents/ind_missing/cancel', ['reason' => 'x'])->assertStatus(404);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/cancel", ['reason' => 'Order aborted'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'CANCELLED');
+
+        // Cancelled indent triggers 422 on swap, lhc, dispute-pod, approve-pod, duplicate cancel
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/lhc")->assertStatus(422);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/dispute-pod", ['notes' => 'Too late'])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/approve-pod", ['approved_by' => 'Ops'])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/brokerage/indents/{$indId}/cancel", ['reason' => 'Again'])->assertStatus(422);
+
+        // Parcel contingencies: uninterline, exception, deliver (404, 422, 200)
+        $pclRes = $this->postJson('/int/v1/nvan/parcels', [
+            'booking_hub' => 'ASLALI_HUB',
+            'destination_hub' => 'RAJKOT_HUB',
+            'consignor_name' => 'A',
+            'consignee_name' => 'B',
+            'actual_weight_kg' => 5,
+            'min_chargeable_weight_kg' => 20,
+            'freight_amount' => 500,
+            'payment_mode' => 'TOPAY',
+        ])->assertStatus(201)->assertJsonPath('data.chargeable_weight_kg', 20);
+        $pclId = $pclRes->json('data.public_id');
+
+        $this->postJson('/int/v1/nvan/parcels/pcl_missing/uninterline')->assertStatus(404);
+        $this->postJson('/int/v1/nvan/parcels/pcl_missing/exception', ['status' => 'DAMAGED', 'notes' => 'Wet'])->assertStatus(404);
+        $this->postJson('/int/v1/nvan/parcels/pcl_missing/deliver', ['receiver_name' => 'R'])->assertStatus(404);
+
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/uninterline", ['notes' => 'Re-routed'])->assertStatus(200);
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/exception", ['status' => 'ON_HOLD', 'notes' => 'Invoice check'])->assertStatus(200);
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/deliver", ['receiver_name' => 'Rajkot Buyer', 'cod_collected_amount' => 100])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/deliver", ['receiver_name' => 'Rajkot Buyer', 'cod_collected_amount' => 500])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'DELIVERED');
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/uninterline")->assertStatus(422);
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/exception", ['status' => 'DAMAGED', 'notes' => '   '])->assertStatus(422);
+    }
+
     public function test_unfiltered_company_queries_work_without_company_uuid(): void
     {
         $userNoCompany = new User(['name' => 'Global Ops']);

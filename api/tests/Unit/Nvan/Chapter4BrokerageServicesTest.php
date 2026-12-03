@@ -51,8 +51,37 @@ class Chapter4BrokerageServicesTest extends TestCase
 
         $this->assertSame(1.0, $svc->resolveTdsRatePct('194C_1PCT'));
         $this->assertSame(2.0, $svc->resolveTdsRatePct('194C_2PCT'));
+        $this->assertSame(20.0, $svc->resolveTdsRatePct('194C_1PCT', null, null, $today, false));
+        $this->assertSame(20.0, $svc->resolveTdsRatePct('206AA_20PCT', null, null, $today, true));
         $this->assertSame(0.0, $svc->resolveTdsRatePct('FORM_197_EXEMPT', 'CERT-197-99', '2027-03-31', $today));
         $this->assertSame(1.0, $svc->resolveTdsRatePct('FORM_197_EXEMPT', 'CERT-OLD', '2026-01-01', $today));
+
+        $suspendedBroker = MarketBroker::query()->create([
+            'company_uuid' => 'comp_brk_1',
+            'vendor_name' => 'Blacklisted Haulers',
+            'phone' => '919825099999',
+            'pan_number' => 'ZZZZZ9999Z',
+            'tds_section' => '194C_2PCT',
+            'tds_rate_pct' => 2.0,
+            'kyc_verified' => true,
+            'status' => 'SUSPENDED',
+            'blacklist_reason' => 'Frequent cargo pilferage',
+        ]);
+
+        try {
+            $svc->createIndent($suspendedBroker, [
+                'indent_number' => 'IND-SUSP',
+                'customer_name' => 'Test',
+                'origin_hub' => 'A',
+                'destination_hub' => 'B',
+                'vehicle_registration' => 'GJ01MK7788',
+                'customer_rate' => 55000,
+                'lorry_hire_rate' => 48000,
+            ]);
+            $this->fail('Expected suspended broker guard');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('SUSPENDED', $e->getMessage());
+        }
 
         $broker = MarketBroker::query()->create([
             'company_uuid' => 'comp_brk_1',
@@ -177,6 +206,172 @@ class Chapter4BrokerageServicesTest extends TestCase
         $this->assertCount(3, $indent->fresh()->settlements);
         $this->assertInstanceOf(BrokerageIndent::class, $indent->fresh());
         $this->assertInstanceOf(BrokerageSettlement::class, BrokerageSettlement::query()->first());
+
+        // Cannot cancel an already settled indent
+        try {
+            $svc->cancelIndent($indent->fresh(), 'Late cancel');
+            $this->fail('Expected settled cancellation block');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Cannot cancel', $e->getMessage());
+        }
+    }
+
+    public function test_brokerage_contingencies_breakdown_swap_utr_dedup_advance_cap_loss_leader_claim_dispute_and_cancel(): void
+    {
+        $svc = new MarketBrokerageService();
+        $broker = MarketBroker::query()->create([
+            'company_uuid' => 'comp_brk_2',
+            'vendor_name' => 'Shreenath Contingency Transport',
+            'phone' => '919825011224',
+            'pan_number' => 'ABCDE1234F',
+            'tds_section' => '194C_1PCT',
+            'tds_rate_pct' => 1.0,
+            'kyc_verified' => true,
+            'status' => 'ACTIVE',
+        ]);
+
+        // Loss-leader indent blocked unless allow_loss_leader = true
+        try {
+            $svc->createIndent($broker, [
+                'indent_number' => 'IND-LOSS-BLK',
+                'customer_name' => 'Urgent Plant',
+                'origin_hub' => 'Sanand',
+                'destination_hub' => 'Pune',
+                'vehicle_registration' => 'GJ01MK7700',
+                'customer_rate' => 45000,
+                'lorry_hire_rate' => 50000,
+            ]);
+            $this->fail('Expected negative margin block');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Negative brokerage margin', $e->getMessage());
+        }
+
+        $indent = $svc->createIndent($broker, [
+            'indent_number' => 'IND-CONT-01',
+            'customer_name' => 'Urgent Plant',
+            'origin_hub' => 'Sanand',
+            'destination_hub' => 'Pune',
+            'vehicle_registration' => 'GJ01MK7700',
+            'customer_rate' => 45000,
+            'lorry_hire_rate' => 50000,
+            'advance_pct' => 70,
+            'allow_loss_leader' => true,
+        ]);
+        $this->assertSame(-5000.0, $indent->gross_margin_amount);
+
+        // Zero customer rate edge branch
+        $zeroCustIndent = $svc->createIndent($broker, [
+            'indent_number' => 'IND-ZERO-CUST',
+            'customer_name' => 'Internal',
+            'origin_hub' => 'A',
+            'destination_hub' => 'B',
+            'vehicle_registration' => 'GJ01MK7701',
+            'customer_rate' => 0,
+            'lorry_hire_rate' => 10000,
+            'allow_loss_leader' => true,
+        ]);
+        $this->assertSame(0.0, $zeroCustIndent->gross_margin_pct);
+
+        // Breakdown swap validations + valid transshipment
+        try {
+            $svc->swapVehicle($indent->fresh(), 'XX', 'Breakdown');
+            $this->fail('Expected bad replacement truck');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('replacement vehicle', $e->getMessage());
+        }
+
+        try {
+            $svc->swapVehicle($indent->fresh(), 'RJ14TC9911', '   ');
+            $this->fail('Expected empty swap reason');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('swap reason', $e->getMessage());
+        }
+
+        $swapped = $svc->swapVehicle($indent->fresh(), 'RJ-14-TC-9911', 'Gearbox breakdown near Bharuch', 'Suresh', '919825099881');
+        $this->assertSame('RJ14TC9911', $swapped->vehicle_registration);
+        $this->assertSame('GJ01MK7700', $swapped->original_vehicle_registration);
+        $lhcSwapped = $svc->generateLhc($swapped->fresh());
+        $this->assertStringContainsString('TRANSSHIPMENT ADDENDUM', $lhcSwapped['document_html']);
+
+        // Advance cap guard (70% of 50,000 = 35,000) & bypass override
+        try {
+            $svc->recordSettlement($indent->fresh(), [
+                'settlement_stage' => 'ADVANCE',
+                'amount' => 40000,
+            ]);
+            $this->fail('Expected advance cap block');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('exceeds 70%', $e->getMessage());
+        }
+
+        $svc->recordSettlement($indent->fresh(), [
+            'settlement_stage' => 'ADVANCE',
+            'amount' => 30000,
+            'utr_reference' => 'UTR-DUP-1',
+        ]);
+
+        // Duplicate UTR blocked
+        try {
+            $svc->recordSettlement($indent->fresh(), [
+                'settlement_stage' => 'ADVANCE',
+                'amount' => 1000,
+                'utr_reference' => 'UTR-DUP-1',
+            ]);
+            $this->fail('Expected duplicate UTR guard');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Duplicate UTR', $e->getMessage());
+        }
+
+        // POD dispute guard + shortage claim deduction + unlock settle
+        try {
+            $svc->disputePod($indent->fresh(), '  ');
+            $this->fail('Expected blank dispute notes');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('dispute notes', $e->getMessage());
+        }
+
+        $disputed = $svc->disputePod($indent->fresh(), 'Shortage of 5 boxes at Chakan');
+        $this->assertSame('POD_DISPUTED', $disputed->status);
+        $this->assertFalse($disputed->pod_approved);
+
+        // Bypass advance cap allowed when explicitly authorized
+        $svc->recordSettlement($indent->fresh(), [
+            'settlement_stage' => 'ADVANCE',
+            'amount' => 10000,
+            'bypass_advance_cap' => true,
+        ]);
+
+        // Remaining payable = 49,500 - 40,000 = 9,500; deduct full 9,500 as shortage claim
+        $svc->recordSettlement($indent->fresh(), [
+            'settlement_stage' => 'CLAIM_DEDUCTION',
+            'amount' => 9500,
+            'notes' => 'Carton shortage claim',
+        ]);
+        $this->assertSame(9500.0, $indent->fresh()->claim_deduction_total);
+        $this->assertSame(0.0, $indent->fresh()->balance_payable);
+
+        // Approving POD when balance_payable is 0 auto-settles indent & clears dispute
+        $settled = $svc->approvePod($indent->fresh(), 'Auditor Mehta');
+        $this->assertSame('SETTLED', $settled->status);
+        $this->assertFalse($settled->pod_disputed);
+
+        // Cancellation guard & cancelled-indent block
+        try {
+            $svc->cancelIndent($zeroCustIndent->fresh(), '   ');
+            $this->fail('Expected blank cancellation reason');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Cancellation reason', $e->getMessage());
+        }
+
+        $cancelled = $svc->cancelIndent($zeroCustIndent->fresh(), 'Shipper cancelled order');
+        $this->assertSame('CANCELLED', $cancelled->status);
+
+        try {
+            $svc->approvePod($cancelled->fresh(), 'Ops');
+            $this->fail('Expected cancelled indent guard');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('cancelled', $e->getMessage());
+        }
     }
 
     public function test_ltl_parcel_counter_volumetric_weight_cross_dock_bin_and_interline(): void
@@ -232,5 +427,71 @@ class Chapter4BrokerageServicesTest extends TestCase
         $this->assertSame(100.0, $manifest['total_chargeable_weight_kg']);
         $this->assertSame($trip->id, $parcel->fresh()->interlinedTrip->id);
         $this->assertInstanceOf(ParcelBooking::class, $parcel->fresh());
+
+        // Min chargeable weight floor + uninterline offload + exception handling + TOPAY COD delivery
+        $topayParcel = $crossDock->bookParcel([
+            'company_uuid' => 'comp_brk_1',
+            'booking_hub' => 'Aslali Hub',
+            'destination_hub' => 'Vadodara Hub',
+            'consignor_name' => 'Small Parcel',
+            'consignee_name' => 'Baroda Trader',
+            'actual_weight_kg' => 8,
+            'min_chargeable_weight_kg' => 25,
+            'freight_amount' => 600,
+            'payment_mode' => 'TOPAY',
+        ]);
+        $this->assertSame(25.0, $topayParcel->chargeable_weight_kg);
+
+        $offloaded = $crossDock->uninterlineParcel($parcel->fresh(), 'Truck full — offloaded to bin');
+        $this->assertSame('OFFLOADED_AT_HUB', $offloaded->status);
+        $this->assertNull($offloaded->interlined_trip_uuid);
+
+        try {
+            $crossDock->markException($offloaded, 'INVALID', 'Test');
+            $this->fail('Expected invalid exception status');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Invalid parcel exception status', $e->getMessage());
+        }
+
+        try {
+            $crossDock->markException($offloaded, 'DAMAGED', '  ');
+            $this->fail('Expected empty exception notes');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Exception notes', $e->getMessage());
+        }
+
+        $damaged = $crossDock->markException($offloaded, 'DAMAGED', 'Water leakage on carton');
+        $this->assertSame('DAMAGED', $damaged->status);
+
+        try {
+            $crossDock->deliverParcel($topayParcel->fresh(), '   ', 600);
+            $this->fail('Expected empty receiver guard');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Receiver name', $e->getMessage());
+        }
+
+        try {
+            $crossDock->deliverParcel($topayParcel->fresh(), 'Baroda Clerk', 100);
+            $this->fail('Expected TOPAY COD guard');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('TOPAY parcel delivery requires', $e->getMessage());
+        }
+
+        $delivered = $crossDock->deliverParcel($topayParcel->fresh(), 'Baroda Clerk', 600);
+        $this->assertSame('DELIVERED', $delivered->status);
+
+        try {
+            $crossDock->deliverParcel($delivered, 'Duplicate', 600);
+            $this->fail('Expected already delivered block');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('already delivered', $e->getMessage());
+        }
+
+        try {
+            $crossDock->uninterlineParcel($delivered);
+            $this->fail('Expected delivered uninterline block');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Cannot offload a delivered', $e->getMessage());
+        }
     }
 }

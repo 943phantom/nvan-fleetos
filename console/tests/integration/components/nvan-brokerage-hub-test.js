@@ -28,6 +28,32 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
                         },
                     });
                 }
+                if (path === 'nvan/brokerage/indents/ind_201/swap-vehicle') {
+                    return Promise.resolve({
+                        data: {
+                            public_id: 'ind_201',
+                            indent_number: 'IND-01',
+                            vehicle_registration: body.vehicle_registration,
+                            gross_margin_amount: 7000,
+                            gross_margin_pct: 12.73,
+                            balance_payable: 47520,
+                            status: 'TRANSSHIPPED',
+                        },
+                    });
+                }
+                if (path === 'nvan/brokerage/indents/ind_201/cancel') {
+                    return Promise.resolve({
+                        data: {
+                            public_id: 'ind_201',
+                            indent_number: 'IND-01',
+                            vehicle_registration: 'RJ14TC9911',
+                            gross_margin_amount: 7000,
+                            gross_margin_pct: 12.73,
+                            balance_payable: 47520,
+                            status: 'CANCELLED',
+                        },
+                    });
+                }
                 if (path === 'nvan/brokerage/indents/ind_201/lhc') {
                     return Promise.resolve({
                         lhc_number: 'LHC-20261203-0001',
@@ -44,6 +70,19 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
                             gross_margin_pct: 12.73,
                             balance_payable: 11520,
                             pod_approved: false,
+                        },
+                    });
+                }
+                if (path === 'nvan/brokerage/indents/ind_201/dispute-pod') {
+                    return Promise.resolve({
+                        data: {
+                            public_id: 'ind_201',
+                            indent_number: 'IND-01',
+                            gross_margin_amount: 7000,
+                            gross_margin_pct: 12.73,
+                            balance_payable: 11520,
+                            pod_approved: false,
+                            status: 'POD_DISPUTED',
                         },
                     });
                 }
@@ -67,6 +106,11 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
                 if (path === 'nvan/parcels/pcl_301/sort') {
                     return Promise.resolve({
                         data: { public_id: 'pcl_301', token_number: 'TKN-ASL-0001', barcode_code: 'FOS-ASL-112233', cross_dock_bin: body.cross_dock_bin, status: 'SORTED_IN_BIN' },
+                    });
+                }
+                if (path === 'nvan/parcels/pcl_301/deliver') {
+                    return Promise.resolve({
+                        data: { public_id: 'pcl_301', token_number: 'TKN-ASL-0001', barcode_code: 'FOS-ASL-112233', status: 'DELIVERED' },
                     });
                 }
                 if (path === 'nvan/parcels/interline') {
@@ -102,15 +146,28 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
         await click('[data-test-issue-lhc-btn]');
         assert.dom('[data-test-lhc-result]').includesText('LHC-20261203-0001');
 
-        // Tab 3: Settlements & POD Lock
+        await fillIn('[data-test-swap-vehicle-reg]', 'RJ14TC9911');
+        await fillIn('[data-test-swap-reason]', 'Clutch breakdown');
+        await click('[data-test-swap-vehicle-btn]');
+        assert.dom('[data-test-indent-summary]').includesText('RJ14TC9911');
+
+        // Tab 3: Settlements, POD Dispute & POD Lock
         await click('[data-test-brk-tab="settlements"]');
         assert.dom('[data-test-pod-lock-status]').includesText('POD LOCKED');
         await click('[data-test-post-settlement-btn]');
+        await fillIn('[data-test-pod-dispute-notes]', '2 boxes short');
+        await click('[data-test-dispute-pod-btn]');
         await fillIn('[data-test-pod-approver]', 'Auditor Shah');
         await click('[data-test-approve-pod-btn]');
         assert.dom('[data-test-pod-lock-status]').includesText('POD APPROVED (UNLOCKED)');
 
-        // Tab 4: LTL Cross-Dock
+        // Cancel contingency on indents tab
+        await click('[data-test-brk-tab="indents"]');
+        await fillIn('[data-test-cancel-reason]', 'Order aborted');
+        await click('[data-test-cancel-indent-btn]');
+        assert.dom('[data-test-indent-summary]').includesText('CANCELLED');
+
+        // Tab 4: LTL Cross-Dock + Deliver
         await click('[data-test-brk-tab="parcels"]');
         await fillIn('[data-test-parcel-consignor]', 'Patel Mills');
         await click('[data-test-book-parcel-btn]');
@@ -123,7 +180,11 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
         await click('[data-test-interline-parcel-btn]');
         assert.dom('[data-test-interline-manifest]').includesText('TRP-99');
 
-        assert.strictEqual(successes.length, 8);
+        await fillIn('[data-test-parcel-receiver]', 'Bhiwandi Buyer');
+        await click('[data-test-deliver-parcel-btn]');
+        assert.dom('[data-test-parcel-summary]').includesText('DELIVERED');
+
+        assert.strictEqual(successes.length, 12);
     });
 
     test('it handles server errors cleanly across all brokerage and LTL actions', async function (assert) {
@@ -133,7 +194,16 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
         class ErrorFetchStub extends Service {
             post(path) {
                 if (allowSetup && path === 'nvan/brokerage/indents') {
-                    return Promise.resolve({ data: { public_id: 'ind_err', indent_number: 'IND-E', gross_margin_amount: 100, gross_margin_pct: 5, balance_payable: 500, pod_approved: false } });
+                    return Promise.resolve({
+                        data: {
+                            public_id: 'ind_err',
+                            indent_number: 'IND-E',
+                            gross_margin_amount: 100,
+                            gross_margin_pct: 5,
+                            balance_payable: 500,
+                            pod_approved: false,
+                        },
+                    });
                 }
                 if (allowSetup && path === 'nvan/parcels') {
                     return Promise.resolve({ data: { public_id: 'pcl_err', token_number: 'T-E', barcode_code: 'B-E', status: 'BOOKED' } });

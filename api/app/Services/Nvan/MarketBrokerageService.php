@@ -15,6 +15,7 @@ class MarketBrokerageService
         '194C_1PCT',
         '194C_2PCT',
         'FORM_197_EXEMPT',
+        '206AA_20PCT',
     ];
 
     public function __construct(
@@ -48,14 +49,19 @@ class MarketBrokerageService
     }
 
     /**
-     * Resolve statutory Section 194C / Form 197 TDS deduction rate percentage.
+     * Resolve statutory Section 194C / Form 197 / Section 206AA (no-PAN 20%) TDS rate.
      */
     public function resolveTdsRatePct(
         string $tdsSection,
         ?string $form197CertNo = null,
         ?string $form197ValidUntil = null,
-        ?CarbonImmutable $now = null
+        ?CarbonImmutable $now = null,
+        bool $hasValidPan = true
     ): float {
+        if (!$hasValidPan) {
+            return 20.0;
+        }
+
         $section = strtoupper(trim($tdsSection));
         if ($section === 'FORM_197_EXEMPT' && !empty($form197CertNo)) {
             $today = ($now ?? CarbonImmutable::now('Asia/Kolkata'))->startOfDay();
@@ -71,13 +77,16 @@ class MarketBrokerageService
     }
 
     /**
-     * Create a two-leg brokerage indent locking Customer Rate, Market Lorry Hire Rate,
-     * Section 194C TDS deduction, and Net Gross Margin.
+     * Create a two-leg brokerage indent enforcing broker status, loss-leader checks, TDS, and Margin Lock.
      *
      * @param  array<string, mixed>  $attributes
      */
     public function createIndent(MarketBroker $broker, array $attributes): BrokerageIndent
     {
+        if ($broker->status === 'SUSPENDED') {
+            throw new InvalidArgumentException('Selected broker is suspended/blacklisted and cannot be indented.');
+        }
+
         $vehicleReg = $this->gstCalculator->normalizeVehicleNumber((string) $attributes['vehicle_registration']);
         if ($vehicleReg === null || !$this->gstCalculator->isValidVehicleNumber($vehicleReg)) {
             throw new InvalidArgumentException('Invalid Indian market vehicle registration number.');
@@ -85,6 +94,12 @@ class MarketBrokerageService
 
         $customerRate = round((float) $attributes['customer_rate'], 2);
         $hireRate = round((float) $attributes['lorry_hire_rate'], 2);
+        $allowLossLeader = (bool) ($attributes['allow_loss_leader'] ?? false);
+
+        if ($hireRate > $customerRate && !$allowLossLeader) {
+            throw new InvalidArgumentException('Lorry hire exceeds customer rate without loss-leader override.');
+        }
+
         $tdsRatePct = (float) ($attributes['tds_rate_pct'] ?? $broker->tds_rate_pct);
         $tdsAmount = round($hireRate * ($tdsRatePct / 100), 2);
         $netPayable = round($hireRate - $tdsAmount, 2);
@@ -117,13 +132,69 @@ class MarketBrokerageService
             'net_hire_payable' => $netPayable,
             'gross_margin_amount' => $grossMargin,
             'gross_margin_pct' => $marginPct,
+            'allow_loss_leader' => $allowLossLeader,
             'advance_pct' => round((float) ($attributes['advance_pct'] ?? 75.0), 2),
             'advance_paid_total' => 0.0,
             'balance_paid_total' => 0.0,
+            'claim_deduction_total' => 0.0,
             'balance_payable' => $netPayable,
             'pod_approved' => false,
+            'pod_disputed' => false,
             'status' => 'INDENTED',
         ]);
+    }
+
+    /**
+     * Swap replacement market vehicle & driver mid-route during breakdown/transshipment.
+     */
+    public function swapVehicle(
+        BrokerageIndent $indent,
+        string $newVehicleReg,
+        string $reason,
+        ?string $newDriverName = null,
+        ?string $newDriverPhone = null
+    ): BrokerageIndent {
+        $this->assertNotCancelled($indent);
+
+        $normalizedReg = $this->gstCalculator->normalizeVehicleNumber($newVehicleReg);
+        if ($normalizedReg === null || !$this->gstCalculator->isValidVehicleNumber($normalizedReg)) {
+            throw new InvalidArgumentException('Invalid replacement Indian vehicle registration number.');
+        }
+
+        if ($indent->original_vehicle_registration === null) {
+            $indent->original_vehicle_registration = $indent->vehicle_registration;
+        }
+        $indent->vehicle_registration = $normalizedReg;
+        $indent->vehicle_swap_reason = trim($reason);
+        $indent->vehicle_swapped_at = CarbonImmutable::now();
+
+        if ($newDriverName !== null) {
+            $indent->driver_name = $newDriverName;
+        }
+        if ($newDriverPhone !== null) {
+            $indent->driver_phone = $this->driverRoster->normalizeIndianPhone($newDriverPhone);
+        }
+
+        $indent->save();
+
+        return $indent;
+    }
+
+    /**
+     * Cancel an un-settled market truck indent (e.g., driver no-show at loading bay).
+     */
+    public function cancelIndent(BrokerageIndent $indent, string $reason): BrokerageIndent
+    {
+        if ($indent->status === 'SETTLED' || $indent->balance_paid_total > 0) {
+            throw new InvalidArgumentException('Cannot cancel an indent after final balance settlement.');
+        }
+
+        $indent->status = 'CANCELLED';
+        $indent->cancellation_reason = trim($reason);
+        $indent->cancelled_at = CarbonImmutable::now();
+        $indent->save();
+
+        return $indent;
     }
 
     /**
@@ -133,9 +204,14 @@ class MarketBrokerageService
      */
     public function generateLhc(BrokerageIndent $indent, bool $dispatchWebhook = false): array
     {
+        $this->assertNotCancelled($indent);
+
         $broker = MarketBroker::query()->where('uuid', $indent->broker_uuid)->firstOrFail();
         $lhcNumber = $indent->lhc_number ?: ('LHC-' . CarbonImmutable::now('Asia/Kolkata')->format('Ymd') . '-' . str_pad((string) $indent->id, 4, '0', STR_PAD_LEFT));
         $advanceCap = round($indent->net_hire_payable * ($indent->advance_pct / 100), 2);
+        $swapAddendum = $indent->original_vehicle_registration !== null
+            ? sprintf('<p><strong>Transshipment Addendum:</strong> Replaced %s with %s (%s).</p>', e($indent->original_vehicle_registration), e($indent->vehicle_registration), e((string) $indent->vehicle_swap_reason))
+            : '';
 
         $html = sprintf(
             '<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title></head><body>'
@@ -143,9 +219,9 @@ class MarketBrokerageService
             . '<p><strong>Indent:</strong> %s | <strong>Truck:</strong> %s (%s) | <strong>Bay:</strong> %s</p>'
             . '<p><strong>Route:</strong> %s to %s | <strong>Payload:</strong> %s MT</p>'
             . '<p><strong>Broker:</strong> %s (PAN: %s) | <strong>Driver:</strong> %s (%s)</p>'
-            . '<p><strong>Hire Rate:</strong> INR %.2f | <strong>194C TDS (%.2f%%):</strong> INR %.2f | <strong>Net Payable:</strong> INR %.2f</p>'
+            . '<p><strong>Hire Rate:</strong> INR %.2f | <strong>TDS (%.2f%%):</strong> INR %.2f | <strong>Net Payable:</strong> INR %.2f</p>'
             . '<p><strong>Advance Term (%.0f%%):</strong> INR %.2f | <strong>Balance Hold:</strong> Strictly locked until clean audited POD approval.</p>'
-            . '<p><strong>Detention Clause:</strong> %d free hours at unloading, then INR %.2f/day.</p>'
+            . '<p><strong>Detention Clause:</strong> %d free hours at unloading, then INR %.2f/day.</p>%s'
             . '</body></html>',
             e($lhcNumber),
             e($lhcNumber),
@@ -167,7 +243,8 @@ class MarketBrokerageService
             $indent->advance_pct,
             $advanceCap,
             $indent->detention_free_hours,
-            $indent->detention_rate_per_day
+            $indent->detention_rate_per_day,
+            $swapAddendum
         );
 
         $indent->lhc_number = $lhcNumber;
@@ -219,20 +296,40 @@ class MarketBrokerageService
     }
 
     /**
-     * Post an IMPS/UPI/Fuel-Card advance or POD-unlocked balance settlement.
+     * Post an IMPS/UPI/Fuel-Card advance, claim deduction, detention addition, or POD-unlocked balance payout.
      *
      * @param  array<string, mixed>  $payload
      */
     public function recordSettlement(BrokerageIndent $indent, array $payload): BrokerageSettlement
     {
+        $this->assertNotCancelled($indent);
+
         $stage = strtoupper(trim((string) $payload['settlement_stage']));
         $amount = round((float) $payload['amount'], 2);
+        $utrRef = !empty($payload['utr_reference']) ? trim((string) $payload['utr_reference']) : null;
+
+        if ($utrRef !== null) {
+            $duplicate = BrokerageSettlement::query()
+                ->where('indent_uuid', $indent->uuid)
+                ->where('utr_reference', $utrRef)
+                ->exists();
+            if ($duplicate) {
+                throw new InvalidArgumentException("Duplicate UTR reference ({$utrRef}) already posted on this indent.");
+            }
+        }
 
         if ($stage === 'BALANCE' && !$indent->pod_approved) {
             throw new InvalidArgumentException('Balance payout strictly locked until a clean, audited POD is approved.');
         }
 
-        if ($stage !== 'DETENTION_ADJUSTMENT' && $amount > ($indent->balance_payable + 0.01)) {
+        if ($stage === 'ADVANCE' && !($payload['bypass_advance_cap'] ?? false)) {
+            $maxAdvance = round((float) $indent->net_hire_payable * ((float) $indent->advance_pct / 100), 2);
+            if (((float) $indent->advance_paid_total + $amount) > ($maxAdvance + 0.01)) {
+                throw new InvalidArgumentException('Advance payout exceeds agreed advance cap protecting POD balance reserve.');
+            }
+        }
+
+        if (in_array($stage, ['ADVANCE', 'BALANCE', 'CLAIM_DEDUCTION'], true) && $amount > ($indent->balance_payable + 0.01)) {
             throw new InvalidArgumentException('Settlement amount exceeds remaining net hire payable.');
         }
 
@@ -242,7 +339,7 @@ class MarketBrokerageService
             'broker_uuid' => $indent->broker_uuid,
             'settlement_stage' => $stage,
             'payment_mode' => strtoupper(trim((string) ($payload['payment_mode'] ?? 'IMPS'))),
-            'utr_reference' => $payload['utr_reference'] ?? null,
+            'utr_reference' => $utrRef,
             'amount' => $amount,
             'paid_at' => !empty($payload['paid_at']) ? CarbonImmutable::parse((string) $payload['paid_at']) : CarbonImmutable::now(),
             'notes' => $payload['notes'] ?? null,
@@ -250,13 +347,16 @@ class MarketBrokerageService
 
         if ($stage === 'ADVANCE') {
             $indent->advance_paid_total = round((float) $indent->advance_paid_total + $amount, 2);
-            $indent->balance_payable = max(0.0, round((float) $indent->net_hire_payable - $indent->advance_paid_total - (float) $indent->balance_paid_total, 2));
+            $indent->balance_payable = max(0.0, round((float) $indent->balance_payable - $amount, 2));
             if (!$indent->pod_approved) {
                 $indent->status = 'IN_TRANSIT';
             }
         } elseif ($stage === 'BALANCE') {
             $indent->balance_paid_total = round((float) $indent->balance_paid_total + $amount, 2);
-            $indent->balance_payable = max(0.0, round((float) $indent->net_hire_payable - (float) $indent->advance_paid_total - $indent->balance_paid_total, 2));
+            $indent->balance_payable = max(0.0, round((float) $indent->balance_payable - $amount, 2));
+        } elseif ($stage === 'CLAIM_DEDUCTION') {
+            $indent->claim_deduction_total = round((float) $indent->claim_deduction_total + $amount, 2);
+            $indent->balance_payable = max(0.0, round((float) $indent->balance_payable - $amount, 2));
         } else {
             $indent->balance_payable = round((float) $indent->balance_payable + $amount, 2);
         }
@@ -271,22 +371,43 @@ class MarketBrokerageService
     }
 
     /**
+     * Place an indent under POD dispute hold (shortage/wet damage) while keeping remaining balance locked.
+     */
+    public function disputePod(BrokerageIndent $indent, string $notes): BrokerageIndent
+    {
+        $this->assertNotCancelled($indent);
+
+        $indent->pod_approved = false;
+        $indent->pod_disputed = true;
+        $indent->pod_dispute_notes = trim($notes);
+        $indent->status = 'POD_DISPUTED';
+        $indent->save();
+
+        return $indent;
+    }
+
+    /**
      * Mark POD as audited & approved, unlocking the remaining brokerage balance payout.
      */
     public function approvePod(BrokerageIndent $indent, string $approvedBy, ?string $podReferenceUrl = null): BrokerageIndent
     {
-        $cleanBy = trim($approvedBy);
-        if ($cleanBy === '') {
-            throw new InvalidArgumentException('Approver name is required to unlock POD balance.');
-        }
+        $this->assertNotCancelled($indent);
 
         $indent->pod_approved = true;
+        $indent->pod_disputed = false;
         $indent->pod_approved_at = CarbonImmutable::now();
-        $indent->pod_approved_by = $cleanBy;
+        $indent->pod_approved_by = trim($approvedBy);
         $indent->pod_reference_url = $podReferenceUrl;
         $indent->status = $indent->balance_payable <= 0.01 ? 'SETTLED' : 'POD_APPROVED';
         $indent->save();
 
         return $indent;
+    }
+
+    protected function assertNotCancelled(BrokerageIndent $indent): void
+    {
+        if ($indent->status === 'CANCELLED') {
+            throw new InvalidArgumentException('Operation blocked: indent is cancelled.');
+        }
     }
 }

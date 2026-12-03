@@ -59,15 +59,22 @@ Route::prefix('int/v1/nvan')
         Route::get('/brokerage/overview', [BrokerageAndParcelController::class, 'overview']);
         Route::get('/brokerage/brokers', [BrokerageAndParcelController::class, 'listBrokers']);
         Route::post('/brokerage/brokers', [BrokerageAndParcelController::class, 'createBroker']);
+        Route::post('/brokerage/brokers/{id}/status', [BrokerageAndParcelController::class, 'updateBrokerStatus']);
         Route::get('/brokerage/indents', [BrokerageAndParcelController::class, 'listIndents']);
         Route::post('/brokerage/indents', [BrokerageAndParcelController::class, 'createIndent']);
+        Route::post('/brokerage/indents/{id}/swap-vehicle', [BrokerageAndParcelController::class, 'swapVehicle']);
+        Route::post('/brokerage/indents/{id}/cancel', [BrokerageAndParcelController::class, 'cancelIndent']);
         Route::post('/brokerage/indents/{id}/lhc', [BrokerageAndParcelController::class, 'generateLhc']);
         Route::post('/brokerage/indents/{id}/settlements', [BrokerageAndParcelController::class, 'recordSettlement']);
+        Route::post('/brokerage/indents/{id}/dispute-pod', [BrokerageAndParcelController::class, 'disputePod']);
         Route::post('/brokerage/indents/{id}/approve-pod', [BrokerageAndParcelController::class, 'approvePod']);
 
         // 4.5 LTL Parcel Counter & Cross-Dock Hub Operations
         Route::get('/parcels', [BrokerageAndParcelController::class, 'listParcels']);
         Route::post('/parcels', [BrokerageAndParcelController::class, 'createParcel']);
         Route::post('/parcels/{id}/sort', [BrokerageAndParcelController::class, 'sortParcel']);
+        Route::post('/parcels/{id}/uninterline', [BrokerageAndParcelController::class, 'uninterlineParcel']);
+        Route::post('/parcels/{id}/exception', [BrokerageAndParcelController::class, 'markParcelException']);
+        Route::post('/parcels/{id}/deliver', [BrokerageAndParcelController::class, 'deliverParcel']);
         Route::post('/parcels/interline', [BrokerageAndParcelController::class, 'interlineParcels']);
     });

@@ -31,10 +31,15 @@ class BrokerageIndent extends Model
         'advance_pct' => 'float',
         'advance_paid_total' => 'float',
         'balance_paid_total' => 'float',
+        'claim_deduction_total' => 'float',
         'balance_payable' => 'float',
+        'allow_loss_leader' => 'boolean',
+        'vehicle_swapped_at' => 'datetime',
         'lhc_generated_at' => 'datetime',
         'pod_approved' => 'boolean',
         'pod_approved_at' => 'datetime',
+        'pod_disputed' => 'boolean',
+        'cancelled_at' => 'datetime',
     ];
 
     public function broker(): BelongsTo

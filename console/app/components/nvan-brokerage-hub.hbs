@@ -89,6 +89,7 @@
                     <option value="194C_1PCT">Sec 194C (1%)</option>
                     <option value="194C_2PCT">Sec 194C (2%)</option>
                     <option value="FORM_197_EXEMPT">Form 197 (0%)</option>
+                    <option value="206AA_20PCT">Sec 206AA No-PAN (20%)</option>
                 </select>
             </div>
 
@@ -191,9 +192,60 @@
 
             {{#if this.activeIndent}}
                 <div data-test-indent-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
-                    Indent <strong>{{this.activeIndent.indent_number}}</strong> |
+                    Indent <strong>{{this.activeIndent.indent_number}}</strong> ({{this.activeIndent.vehicle_registration}}) |
                     Gross Margin: Rs. <strong>{{this.activeIndent.gross_margin_amount}}</strong> ({{this.activeIndent.gross_margin_pct}}%) |
-                    Balance Payable: Rs. <strong>{{this.activeIndent.balance_payable}}</strong>
+                    Balance Payable: Rs. <strong>{{this.activeIndent.balance_payable}}</strong> |
+                    Status: <strong>{{this.activeIndent.status}}</strong>
+                </div>
+
+                <div class="grid gap-3 md:grid-cols-4">
+                    <input
+                        type="text"
+                        aria-label="Replacement Vehicle Number"
+                        data-test-swap-vehicle-reg
+                        value={{this.swapVehicleReg}}
+                        placeholder="RJ14TC9911"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "swapVehicleReg")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="Breakdown Swap Reason"
+                        data-test-swap-reason
+                        value={{this.swapReason}}
+                        placeholder="Clutch plate breakdown at Bharuch"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "swapReason")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-swap-vehicle-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg border border-amber-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-amber-300"
+                        {{on "click" this.swapIndentVehicle}}
+                    >
+                        Transship / Swap Truck
+                    </button>
+                    <div class="flex gap-2">
+                        <input
+                            type="text"
+                            aria-label="Cancellation Reason"
+                            data-test-cancel-reason
+                            value={{this.cancelReason}}
+                            placeholder="Plant order cancelled"
+                            class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                            {{on "input" (fn this.updateField "cancelReason")}}
+                        />
+                        <button
+                            type="button"
+                            data-test-cancel-indent-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 shrink-0 rounded-lg border border-rose-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-rose-300"
+                            {{on "click" this.cancelActiveIndent}}
+                        >
+                            Cancel
+                        </button>
+                    </div>
                 </div>
             {{/if}}
 
@@ -229,6 +281,8 @@
                     >
                         <option value="ADVANCE">Advance</option>
                         <option value="BALANCE">Balance (POD Locked)</option>
+                        <option value="DETENTION_ADJUSTMENT">Detention Adjustment</option>
+                        <option value="CLAIM_DEDUCTION">Shortage / Claim Deduction</option>
                     </select>
                     <select
                         aria-label="Payment Mode"
@@ -278,6 +332,24 @@
                         {{on "click" this.approvePodUnlock}}
                     >
                         Approve POD &amp; Unlock Balance
+                    </button>
+                    <input
+                        type="text"
+                        aria-label="POD Dispute Notes"
+                        data-test-pod-dispute-notes
+                        value={{this.podDisputeNotes}}
+                        placeholder="Shortage of 2 cartons noted"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "podDisputeNotes")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-dispute-pod-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg border border-rose-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-rose-300"
+                        {{on "click" this.flagPodDispute}}
+                    >
+                        Dispute POD
                     </button>
                 </div>
             {{else}}
@@ -360,6 +432,32 @@
                         {{on "click" this.interlineParcel}}
                     >
                         Interline onto Truck
+                    </button>
+                    <input
+                        type="text"
+                        aria-label="Receiver Name"
+                        data-test-parcel-receiver
+                        value={{this.parcelReceiverName}}
+                        placeholder="Receiver Name"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "parcelReceiverName")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="COD Collected INR"
+                        data-test-parcel-cod
+                        value={{this.codCollectedAmount}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "codCollectedAmount")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-deliver-parcel-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg border border-emerald-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-emerald-300"
+                        {{on "click" this.markParcelDelivered}}
+                    >
+                        Deliver &amp; Collect COD
                     </button>
                 {{/if}}
             </div>
