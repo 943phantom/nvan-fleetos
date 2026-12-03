@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Nvan\BrokerageAndParcelController;
 use App\Http\Controllers\Nvan\ComplianceController;
 use App\Http\Controllers\Nvan\FleetOpsController;
 use Illuminate\Support\Facades\Route;
@@ -53,4 +54,20 @@ Route::prefix('int/v1/nvan')
         Route::get('/fleet/trips/{id}', [FleetOpsController::class, 'showTrip']);
         Route::post('/fleet/trips/{id}/ledger', [FleetOpsController::class, 'addTripLedgerEntry']);
         Route::post('/fleet/trips/{id}/audit-settle', [FleetOpsController::class, 'auditAndSettleTrip']);
+
+        // 4.1 - 4.4 Market Truck Brokerage, Two-Leg Margin Ledger, LHC & POD Lock
+        Route::get('/brokerage/overview', [BrokerageAndParcelController::class, 'overview']);
+        Route::get('/brokerage/brokers', [BrokerageAndParcelController::class, 'listBrokers']);
+        Route::post('/brokerage/brokers', [BrokerageAndParcelController::class, 'createBroker']);
+        Route::get('/brokerage/indents', [BrokerageAndParcelController::class, 'listIndents']);
+        Route::post('/brokerage/indents', [BrokerageAndParcelController::class, 'createIndent']);
+        Route::post('/brokerage/indents/{id}/lhc', [BrokerageAndParcelController::class, 'generateLhc']);
+        Route::post('/brokerage/indents/{id}/settlements', [BrokerageAndParcelController::class, 'recordSettlement']);
+        Route::post('/brokerage/indents/{id}/approve-pod', [BrokerageAndParcelController::class, 'approvePod']);
+
+        // 4.5 LTL Parcel Counter & Cross-Dock Hub Operations
+        Route::get('/parcels', [BrokerageAndParcelController::class, 'listParcels']);
+        Route::post('/parcels', [BrokerageAndParcelController::class, 'createParcel']);
+        Route::post('/parcels/{id}/sort', [BrokerageAndParcelController::class, 'sortParcel']);
+        Route::post('/parcels/interline', [BrokerageAndParcelController::class, 'interlineParcels']);
     });

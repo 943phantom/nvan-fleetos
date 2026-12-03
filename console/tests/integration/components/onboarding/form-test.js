@@ -217,7 +217,7 @@ module('Integration | Component | onboarding/form | onboard', function (hooks) {
 
         assert.deepEqual(this.owner.lookup('service:session').authenticated, ['auth-token']);
         assert.deepEqual(this.transitions, ['console'], 'the user lands in the console');
-        assert.deepEqual(this.notifications().successes, ['Welcome to Fleetbase!']);
+        assert.deepEqual(this.notifications().successes, ['Welcome to FleetOS!']);
         assert.deepEqual(this.orchestratorCalls, [], 'the onboarding flow is not advanced');
     });
 
@@ -455,7 +455,7 @@ module('Integration | Component | onboarding/form | onboard', function (hooks) {
 
         assert.strictEqual(this.fetched, 'onboard/should-onboard');
         assert.dom('[data-test-hosted-routing-consent]').exists();
-        assert.dom('[data-test-hosted-routing-consent]').includesText('Use Fleetbase hosted routing (free)');
+        assert.dom('[data-test-hosted-routing-consent]').includesText('Use FleetOS hosted routing (free)');
         assert.dom('[data-test-hosted-routing-consent]').includesText('Singapore');
 
         await component.onboard.perform();

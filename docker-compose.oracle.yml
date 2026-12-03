@@ -74,7 +74,7 @@ services:
       ENVIRONMENT: production
       APP_ENV: production
       APP_DEBUG: "false"
-      APP_NAME: ${APP_NAME:-NVAN FleetOS}
+      APP_NAME: ${APP_NAME:-FleetOS}
       APP_URL: ${API_URL:-https://api.nvanfleetos.in}
       CONSOLE_HOST: ${CONSOLE_URL:-https://console.nvanfleetos.in}
       SESSION_DOMAIN: ${SESSION_DOMAIN:-.nvanfleetos.in}

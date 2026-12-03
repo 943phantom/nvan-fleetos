@@ -1,0 +1,383 @@
+<div class="nvan-brokerage-hub rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-base font-semibold text-white">FleetOS Brokerage, LHC &amp; LTL Cross-Dock Hub</h2>
+            <p class="text-xs text-zinc-400">Market Truck Indenting, Section 194C TDS, Digital LHC, POD Balance Lock &amp; Parcel Cross-Dock</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                data-test-brk-tab="brokers"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "brokers") "bg-amber-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "brokers")}}
+            >
+                Market Brokers
+            </button>
+            <button
+                type="button"
+                data-test-brk-tab="indents"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "indents") "bg-amber-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "indents")}}
+            >
+                Margin &amp; LHC
+            </button>
+            <button
+                type="button"
+                data-test-brk-tab="settlements"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "settlements") "bg-amber-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "settlements")}}
+            >
+                POD-Locked Balance
+            </button>
+            <button
+                type="button"
+                data-test-brk-tab="parcels"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "parcels") "bg-amber-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "parcels")}}
+            >
+                LTL Cross-Dock
+            </button>
+        </div>
+    </div>
+
+    {{#if (eq this.activeTab "brokers")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-5">
+                <input
+                    type="text"
+                    aria-label="Broker Vendor Name"
+                    data-test-broker-name
+                    value={{this.vendorName}}
+                    placeholder="Shreenath Roadways"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "vendorName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Broker Phone"
+                    data-test-broker-phone
+                    value={{this.vendorPhone}}
+                    placeholder="9825011223"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "vendorPhone")}}
+                />
+                <input
+                    type="text"
+                    aria-label="PAN Number"
+                    data-test-broker-pan
+                    value={{this.panNumber}}
+                    placeholder="ABCDE1234F"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "panNumber")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Bank IFSC"
+                    data-test-broker-ifsc
+                    value={{this.bankIfsc}}
+                    placeholder="HDFC0001234"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "bankIfsc")}}
+                />
+                <select
+                    aria-label="TDS Section"
+                    data-test-broker-tds
+                    value={{this.tdsSection}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "tdsSection")}}
+                >
+                    <option value="194C_1PCT">Sec 194C (1%)</option>
+                    <option value="194C_2PCT">Sec 194C (2%)</option>
+                    <option value="FORM_197_EXEMPT">Form 197 (0%)</option>
+                </select>
+            </div>
+
+            <button
+                type="button"
+                data-test-register-broker-btn
+                disabled={{this.isBusy}}
+                class="min-h-12 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+                {{on "click" this.registerBroker}}
+            >
+                Verify PAN &amp; Register Broker
+            </button>
+
+            {{#if this.createdBroker}}
+                <div data-test-created-broker class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Broker <strong>{{this.createdBroker.vendor_name}}</strong> ({{this.createdBroker.public_id}}) —
+                    PAN: {{this.createdBroker.pan_number}} | TDS: {{this.createdBroker.tds_rate_pct}}%
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "indents")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-3">
+                <input
+                    type="text"
+                    aria-label="Indent Number"
+                    data-test-indent-number
+                    value={{this.indentNumber}}
+                    placeholder="IND-2026-01"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "indentNumber")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Customer Name"
+                    data-test-indent-customer
+                    value={{this.customerName}}
+                    placeholder="Tata AutoComp Sanand"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "customerName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Market Vehicle Number"
+                    data-test-indent-vehicle
+                    value={{this.vehicleRegistration}}
+                    placeholder="GJ01MK7788"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "vehicleRegistration")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Customer Rate INR"
+                    data-test-customer-rate
+                    value={{this.customerRate}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "customerRate")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Market Lorry Hire INR"
+                    data-test-hire-rate
+                    value={{this.lorryHireRate}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "lorryHireRate")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Broker ID"
+                    data-test-indent-broker-id
+                    value={{this.brokerId}}
+                    placeholder="brk_..."
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "brokerId")}}
+                />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-create-indent-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.createIndent}}
+                >
+                    Lock Brokerage Margin
+                </button>
+                {{#if this.activeIndent}}
+                    <button
+                        type="button"
+                        data-test-issue-lhc-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.generateLhc}}
+                    >
+                        Issue Digital LHC
+                    </button>
+                {{/if}}
+            </div>
+
+            {{#if this.activeIndent}}
+                <div data-test-indent-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Indent <strong>{{this.activeIndent.indent_number}}</strong> |
+                    Gross Margin: Rs. <strong>{{this.activeIndent.gross_margin_amount}}</strong> ({{this.activeIndent.gross_margin_pct}}%) |
+                    Balance Payable: Rs. <strong>{{this.activeIndent.balance_payable}}</strong>
+                </div>
+            {{/if}}
+
+            {{#if this.lhcResult}}
+                <div data-test-lhc-result class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs space-y-1">
+                    <div>Issued <strong>{{this.lhcResult.lhc_number}}</strong> — {{this.lhcResult.sms_text}}</div>
+                    <a
+                        href={{this.lhcResult.whatsapp_deep_link}}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-block text-emerald-400 underline"
+                    >
+                        Send LHC via WhatsApp
+                    </a>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "settlements")}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeIndent}}
+                <div data-test-pod-lock-status class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    POD Status: <strong>{{if this.activeIndent.pod_approved "POD APPROVED (UNLOCKED)" "POD LOCKED"}}</strong> |
+                    Remaining Payable: Rs. <strong>{{this.activeIndent.balance_payable}}</strong>
+                </div>
+
+                <div class="grid gap-3 md:grid-cols-4">
+                    <select
+                        aria-label="Settlement Stage"
+                        data-test-settlement-stage
+                        value={{this.settlementStage}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "change" (fn this.updateField "settlementStage")}}
+                    >
+                        <option value="ADVANCE">Advance</option>
+                        <option value="BALANCE">Balance (POD Locked)</option>
+                    </select>
+                    <select
+                        aria-label="Payment Mode"
+                        data-test-payment-mode
+                        value={{this.paymentMode}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "change" (fn this.updateField "paymentMode")}}
+                    >
+                        <option value="IMPS">IMPS</option>
+                        <option value="UPI">UPI</option>
+                        <option value="FUEL_CARD">Fuel Card</option>
+                    </select>
+                    <input
+                        type="text"
+                        aria-label="Settlement Amount INR"
+                        data-test-settlement-amount
+                        value={{this.settlementAmount}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "settlementAmount")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="POD Approver Name"
+                        data-test-pod-approver
+                        value={{this.podApproverName}}
+                        placeholder="Auditor Name"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "podApproverName")}}
+                    />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        data-test-post-settlement-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.postSettlement}}
+                    >
+                        Record Payout
+                    </button>
+                    <button
+                        type="button"
+                        data-test-approve-pod-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.approvePodUnlock}}
+                    >
+                        Approve POD &amp; Unlock Balance
+                    </button>
+                </div>
+            {{else}}
+                <p class="text-xs text-zinc-400">Create a brokerage indent first to manage advance &amp; POD-locked payouts.</p>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-4">
+                <input
+                    type="text"
+                    aria-label="Consignor Name"
+                    data-test-parcel-consignor
+                    value={{this.consignorName}}
+                    placeholder="Surat Textile Mill"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "consignorName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Consignee Name"
+                    data-test-parcel-consignee
+                    value={{this.consigneeName}}
+                    placeholder="Bhiwandi Wholesaler"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "consigneeName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Actual Weight kg"
+                    data-test-parcel-weight
+                    value={{this.actualWeightKg}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "actualWeightKg")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Cross-Dock Bin"
+                    data-test-parcel-bin
+                    value={{this.crossDockBin}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "crossDockBin")}}
+                />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-book-parcel-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.bookCounterParcel}}
+                >
+                    Book Counter Parcel
+                </button>
+                {{#if this.activeParcel}}
+                    <button
+                        type="button"
+                        data-test-sort-parcel-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.sortParcelIntoBin}}
+                    >
+                        Assign Cross-Dock Bin
+                    </button>
+                    <input
+                        type="text"
+                        aria-label="Linehaul Trip ID"
+                        data-test-interline-trip-id
+                        value={{this.interlineTripId}}
+                        placeholder="trp_..."
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "interlineTripId")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-interline-parcel-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.interlineParcel}}
+                    >
+                        Interline onto Truck
+                    </button>
+                {{/if}}
+            </div>
+
+            {{#if this.activeParcel}}
+                <div data-test-parcel-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Token <strong>{{this.activeParcel.token_number}}</strong> |
+                    Barcode: <strong>{{this.activeParcel.barcode_code}}</strong> |
+                    Status: <strong>{{this.activeParcel.status}}</strong>
+                </div>
+            {{/if}}
+
+            {{#if this.interlineManifest}}
+                <div data-test-interline-manifest class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs">
+                    Manifested onto Trip <strong>{{this.interlineManifest.trip_number}}</strong> —
+                    Parcels: {{this.interlineManifest.parcels_count}}
+                </div>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>
