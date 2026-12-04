@@ -53,7 +53,7 @@ module('Unit | Controller | auth/verification', function (hooks) {
         }
         class IntlStub extends Service {
             t() {
-                return 'Fleetbase';
+                return 'FleetOS';
             }
         }
         this.owner.register('service:fetch', FetchStub);
@@ -147,7 +147,7 @@ module('Unit | Controller | auth/verification | resend and verify', function (ho
         }
         class IntlStub extends Service {
             t() {
-                return 'Fleetbase';
+                return 'FleetOS';
             }
         }
         class ModalsManagerStub extends Service {

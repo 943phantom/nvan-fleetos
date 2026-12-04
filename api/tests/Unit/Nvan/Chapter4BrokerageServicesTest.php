@@ -54,6 +54,7 @@ class Chapter4BrokerageServicesTest extends TestCase
         $this->assertSame(20.0, $svc->resolveTdsRatePct('194C_1PCT', null, null, $today, false));
         $this->assertSame(20.0, $svc->resolveTdsRatePct('206AA_20PCT', null, null, $today, true));
         $this->assertSame(0.0, $svc->resolveTdsRatePct('FORM_197_EXEMPT', 'CERT-197-99', '2027-03-31', $today));
+        $this->assertSame(0.0, $svc->resolveTdsRatePct('FORM_197_EXEMPT', 'CERT-NO-EXPIRY', null, $today));
         $this->assertSame(1.0, $svc->resolveTdsRatePct('FORM_197_EXEMPT', 'CERT-OLD', '2026-01-01', $today));
 
         $suspendedBroker = MarketBroker::query()->create([
