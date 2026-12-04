@@ -69,11 +69,19 @@ foreach ($project->xpath('.//file') ?: [] as $file) {
         continue;
     }
 
+    $uncoveredLines = [];
+    foreach ($file->line ?? [] as $line) {
+        if ((string) $line['type'] === 'stmt' && (int) $line['count'] === 0) {
+            $uncoveredLines[] = (int) $line['num'];
+        }
+    }
+
     $files[] = [
         'path'       => $path,
         'covered'    => $coveredFileLines,
         'statements' => $fileStatements,
         'percent'    => coveragePercent($coveredFileLines, $fileStatements),
+        'uncovered'  => $uncoveredLines,
     ];
 }
 
@@ -89,7 +97,8 @@ printf("Class coverage: %.2f%% (%d/%d classes)\n", coveragePercent($coveredClass
 echo "\nLowest covered files:\n";
 foreach (array_slice($files, 0, 20) as $file) {
     $relativePath = preg_replace('#^' . preg_quote(getcwd(), '#') . '/?#', '', $file['path']);
-    printf("  %6.2f%%  %5d/%-5d  %s\n", $file['percent'], $file['covered'], $file['statements'], $relativePath ?: $file['path']);
+    $suffix = $file['uncovered'] !== [] ? '  [uncovered lines: ' . implode(', ', array_slice($file['uncovered'], 0, 15)) . ']' : '';
+    printf("  %6.2f%%  %5d/%-5d  %s%s\n", $file['percent'], $file['covered'], $file['statements'], $relativePath ?: $file['path'], $suffix);
 }
 
 if ($failUnder !== null && coveragePercent($coveredStatements, $statements) < $failUnder) {
