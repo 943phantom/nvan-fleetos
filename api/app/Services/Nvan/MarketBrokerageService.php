@@ -58,11 +58,11 @@ class MarketBrokerageService
         ?CarbonImmutable $now = null,
         bool $hasValidPan = true
     ): float {
-        if (!$hasValidPan) {
+        $section = strtoupper(trim($tdsSection));
+        if (!$hasValidPan || $section === '206AA_20PCT') {
             return 20.0;
         }
 
-        $section = strtoupper(trim($tdsSection));
         if ($section === 'FORM_197_EXEMPT' && !empty($form197CertNo)) {
             $today = ($now ?? CarbonImmutable::now('Asia/Kolkata'))->startOfDay();
             $expiry = !empty($form197ValidUntil)
@@ -161,11 +161,16 @@ class MarketBrokerageService
             throw new InvalidArgumentException('Invalid replacement Indian vehicle registration number.');
         }
 
+        $trimmedReason = trim($reason);
+        if ($trimmedReason === '') {
+            throw new InvalidArgumentException('Breakdown swap reason is required.');
+        }
+
         if ($indent->original_vehicle_registration === null) {
             $indent->original_vehicle_registration = $indent->vehicle_registration;
         }
         $indent->vehicle_registration = $normalizedReg;
-        $indent->vehicle_swap_reason = trim($reason);
+        $indent->vehicle_swap_reason = $trimmedReason;
         $indent->vehicle_swapped_at = CarbonImmutable::now();
 
         if ($newDriverName !== null) {
@@ -185,12 +190,19 @@ class MarketBrokerageService
      */
     public function cancelIndent(BrokerageIndent $indent, string $reason): BrokerageIndent
     {
+        $this->assertNotCancelled($indent);
+
         if ($indent->status === 'SETTLED' || $indent->balance_paid_total > 0) {
             throw new InvalidArgumentException('Cannot cancel an indent after final balance settlement.');
         }
 
+        $trimmedReason = trim($reason);
+        if ($trimmedReason === '') {
+            throw new InvalidArgumentException('Cancellation reason is required.');
+        }
+
         $indent->status = 'CANCELLED';
-        $indent->cancellation_reason = trim($reason);
+        $indent->cancellation_reason = $trimmedReason;
         $indent->cancelled_at = CarbonImmutable::now();
         $indent->save();
 
@@ -377,9 +389,14 @@ class MarketBrokerageService
     {
         $this->assertNotCancelled($indent);
 
+        $trimmedNotes = trim($notes);
+        if ($trimmedNotes === '') {
+            throw new InvalidArgumentException('POD dispute notes are required.');
+        }
+
         $indent->pod_approved = false;
         $indent->pod_disputed = true;
-        $indent->pod_dispute_notes = trim($notes);
+        $indent->pod_dispute_notes = $trimmedNotes;
         $indent->status = 'POD_DISPUTED';
         $indent->save();
 
@@ -393,10 +410,15 @@ class MarketBrokerageService
     {
         $this->assertNotCancelled($indent);
 
+        $trimmedApprover = trim($approvedBy);
+        if ($trimmedApprover === '') {
+            throw new InvalidArgumentException('Approver name is required for POD unlock.');
+        }
+
         $indent->pod_approved = true;
         $indent->pod_disputed = false;
         $indent->pod_approved_at = CarbonImmutable::now();
-        $indent->pod_approved_by = trim($approvedBy);
+        $indent->pod_approved_by = $trimmedApprover;
         $indent->pod_reference_url = $podReferenceUrl;
         $indent->status = $indent->balance_payable <= 0.01 ? 'SETTLED' : 'POD_APPROVED';
         $indent->save();

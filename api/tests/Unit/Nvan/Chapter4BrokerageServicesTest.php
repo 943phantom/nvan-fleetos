@@ -243,7 +243,7 @@ class Chapter4BrokerageServicesTest extends TestCase
             ]);
             $this->fail('Expected negative margin block');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('Negative brokerage margin', $e->getMessage());
+            $this->assertStringContainsString('loss-leader override', $e->getMessage());
         }
 
         $indent = $svc->createIndent($broker, [
@@ -301,7 +301,7 @@ class Chapter4BrokerageServicesTest extends TestCase
             ]);
             $this->fail('Expected advance cap block');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('exceeds 70%', $e->getMessage());
+            $this->assertStringContainsString('agreed advance cap', $e->getMessage());
         }
 
         $svc->recordSettlement($indent->fresh(), [

@@ -302,7 +302,7 @@ class Chapter4BrokerageApiTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.status', 'DELIVERED');
         $this->postJson("/int/v1/nvan/parcels/{$pclId}/uninterline")->assertStatus(422);
-        $this->postJson("/int/v1/nvan/parcels/{$pclId}/exception", ['status' => 'DAMAGED', 'notes' => '   '])->assertStatus(422);
+        $this->postJson("/int/v1/nvan/parcels/{$pclId}/exception", ['status' => 'DAMAGED', 'notes' => 'Post-delivery note'])->assertStatus(422);
     }
 
     public function test_unfiltered_company_queries_work_without_company_uuid(): void

@@ -128,9 +128,13 @@ class ParcelCrossDockService
      */
     public function uninterlineParcel(ParcelBooking $parcel, ?string $notes = null): ParcelBooking
     {
+        if ($parcel->status === 'DELIVERED') {
+            throw new InvalidArgumentException('Cannot offload a delivered parcel.');
+        }
+
         $parcel->interlined_trip_uuid = null;
         $parcel->dispatched_at = null;
-        $parcel->status = $parcel->cross_dock_bin !== null ? 'SORTED_IN_BIN' : 'BOOKED';
+        $parcel->status = 'OFFLOADED_AT_HUB';
         if ($notes !== null) {
             $parcel->exception_notes = trim($notes);
         }
@@ -144,13 +148,22 @@ class ParcelCrossDockService
      */
     public function markException(ParcelBooking $parcel, string $status, string $notes): ParcelBooking
     {
+        if ($parcel->status === 'DELIVERED') {
+            throw new InvalidArgumentException('Cannot log cross-dock exception on an already delivered parcel.');
+        }
+
         $upper = strtoupper(trim($status));
         if (!in_array($upper, self::VALID_EXCEPTION_STATUSES, true)) {
             throw new InvalidArgumentException("Invalid parcel exception status: {$status}");
         }
 
+        $trimmedNotes = trim($notes);
+        if ($trimmedNotes === '') {
+            throw new InvalidArgumentException('Exception notes are required.');
+        }
+
         $parcel->status = $upper;
-        $parcel->exception_notes = trim($notes);
+        $parcel->exception_notes = $trimmedNotes;
         $parcel->save();
 
         return $parcel;
@@ -161,12 +174,21 @@ class ParcelCrossDockService
      */
     public function deliverParcel(ParcelBooking $parcel, string $receiverName, float $codCollectedAmount = 0.0): ParcelBooking
     {
-        $collected = round($codCollectedAmount, 2);
-        if ($parcel->payment_mode === 'TOPAY' && ($collected + 0.01) < (float) $parcel->freight_amount) {
-            throw new InvalidArgumentException('TOPAY freight amount must be collected in full before marking parcel delivered.');
+        if ($parcel->status === 'DELIVERED') {
+            throw new InvalidArgumentException('Parcel is already delivered.');
         }
 
-        $parcel->receiver_name = trim($receiverName);
+        $trimmedReceiver = trim($receiverName);
+        if ($trimmedReceiver === '') {
+            throw new InvalidArgumentException('Receiver name is required.');
+        }
+
+        $collected = round($codCollectedAmount, 2);
+        if ($parcel->payment_mode === 'TOPAY' && ($collected + 0.01) < (float) $parcel->freight_amount) {
+            throw new InvalidArgumentException('TOPAY parcel delivery requires full freight amount collection.');
+        }
+
+        $parcel->receiver_name = $trimmedReceiver;
         $parcel->cod_collected_amount = $collected;
         $parcel->delivered_at = CarbonImmutable::now();
         $parcel->status = 'DELIVERED';
