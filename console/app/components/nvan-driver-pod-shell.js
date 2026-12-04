@@ -19,8 +19,8 @@ export default class NvanDriverPodShellComponent extends Component {
     @tracked submittedPod = null;
     @tracked offlinePending = false;
 
-    constructor(owner, args) {
-        super(owner, args);
+    constructor() {
+        super(...arguments);
         this.loadPod();
     }
 

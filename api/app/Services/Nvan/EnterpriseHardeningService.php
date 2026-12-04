@@ -30,7 +30,7 @@ class EnterpriseHardeningService
         }
         $previous = $prevQuery->first();
         $previousHash = $previous?->entry_hash ?? str_repeat('0', 64);
-        $recordedAt = CarbonImmutable::now();
+        $recordedAt = CarbonImmutable::now()->startOfSecond();
 
         $beforeState = $payload['before_state'] ?? null;
         $afterState = $payload['after_state'] ?? null;

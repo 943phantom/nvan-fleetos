@@ -95,15 +95,15 @@ class CustomerPortalAndCommsService
                 'tracking_code' => $lr->lr_number,
                 'source_type' => 'LORRY_RECEIPT',
                 'consignee_name' => $lr->consignee_name,
-                'origin' => $lr->origin_city,
-                'destination' => $lr->destination_city,
+                'origin' => $lr->booking_branch,
+                'destination' => $lr->delivery_branch,
                 'status' => $lr->status,
                 'vehicle_registration' => $lr->vehicle_registration,
-                'driver_name' => null,
-                'driver_phone' => null,
+                'driver_name' => $lr->driver_name,
+                'driver_phone' => $lr->driver_phone,
                 'pod_approved' => false,
                 'pod_url' => null,
-                'invoice_amount_inr' => (float) $lr->total_invoice_value,
+                'invoice_amount_inr' => (float) $lr->total_freight_amount,
             ];
         }
 

@@ -92,12 +92,13 @@ class Chapter8PortalCommsTest extends TestCase
         // Lorry Receipt tracking
         LorryReceipt::query()->create([
             'lr_number' => 'LR-TRK-3',
+            'lr_date' => '2026-12-04',
+            'booking_branch' => 'Ahmedabad',
+            'delivery_branch' => 'Mumbai',
             'consignor_name' => 'A',
             'consignee_name' => 'B',
-            'origin_city' => 'Ahmedabad',
-            'destination_city' => 'Mumbai',
             'vehicle_registration' => 'GJ01NV4801',
-            'total_invoice_value' => 12000,
+            'total_freight_amount' => 12000,
             'status' => 'ISSUED',
         ]);
         $lrTrack = $svc->resolvePublicTracking('LR-TRK-3');

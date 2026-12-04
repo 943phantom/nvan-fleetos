@@ -24,7 +24,7 @@ class Chapter7SaasApiTest extends TestCase
 
         DB::table('nvan_tenant_role_assignments')->delete();
         DB::table('nvan_saas_tenants')->delete();
-        DB::table('nvan_fleet_drivers')->delete();
+        DB::table('nvan_drivers')->delete();
         DB::table('nvan_fleet_vehicles')->delete();
 
         $user = new User(['name' => 'FleetOS SaaS Admin', 'email' => 'saas@fleetos.in']);

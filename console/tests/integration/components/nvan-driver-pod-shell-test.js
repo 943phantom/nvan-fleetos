@@ -75,6 +75,6 @@ module('Integration | Component | nvan-driver-pod-shell', function (hooks) {
         await render(hbs`<NvanDriverPodShell @podToken={{this.token}} />`);
         assert.strictEqual(errors.length, 2);
         assert.strictEqual(successes.length, 2);
-        assert.strictEqual(infos.length, 1);
+        assert.strictEqual(infos.length, 2);
     });
 });

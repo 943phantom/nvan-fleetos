@@ -10,8 +10,8 @@ export default class NvanTrackingPortalComponent extends Component {
     @tracked tracking = null;
     @tracked isBusy = false;
 
-    constructor(owner, args) {
-        super(owner, args);
+    constructor() {
+        super(...arguments);
         this.loadTracking();
     }
 

@@ -39,12 +39,13 @@ class Chapter8PortalApiTest extends TestCase
         LorryReceipt::query()->create([
             'company_uuid' => 'comp_portal_api_1',
             'lr_number' => 'LR-API-901',
+            'lr_date' => '2026-12-04',
+            'booking_branch' => 'Sanand',
+            'delivery_branch' => 'Bhiwandi',
             'consignor_name' => 'A',
             'consignee_name' => 'B',
-            'origin_city' => 'Sanand',
-            'destination_city' => 'Bhiwandi',
             'vehicle_registration' => 'GJ01NV4801',
-            'total_invoice_value' => 15000,
+            'total_freight_amount' => 15000,
             'status' => 'ISSUED',
         ]);
 

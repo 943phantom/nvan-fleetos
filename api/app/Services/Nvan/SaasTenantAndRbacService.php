@@ -2,7 +2,7 @@
 
 namespace App\Services\Nvan;
 
-use App\Models\Nvan\FleetDriver;
+use App\Models\Nvan\Driver;
 use App\Models\Nvan\FleetVehicle;
 use App\Models\Nvan\SaasTenant;
 use App\Models\Nvan\TenantRoleAssignment;
@@ -184,7 +184,7 @@ class SaasTenantAndRbacService
                 [
                     'company_uuid' => $tenant->company_uuid,
                     'vehicle_class' => strtoupper($cols[1] ?? '32FT_MXL'),
-                    'home_hub' => $hubs[0] ?? ($tenant->branch_hubs[0] ?? 'ASLALI_HUB'),
+                    'meta' => ['home_hub' => $hubs[0] ?? ($tenant->branch_hubs[0] ?? 'ASLALI_HUB')],
                     'status' => 'AVAILABLE',
                 ]
             );
@@ -198,7 +198,7 @@ class SaasTenantAndRbacService
             if ($phone === null || $name === '') {
                 continue;
             }
-            FleetDriver::query()->firstOrCreate(
+            Driver::query()->firstOrCreate(
                 ['phone' => $phone],
                 [
                     'company_uuid' => $tenant->company_uuid,
