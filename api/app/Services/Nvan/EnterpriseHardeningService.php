@@ -31,6 +31,8 @@ class EnterpriseHardeningService
         $previous = $prevQuery->first();
         $previousHash = $previous?->entry_hash ?? str_repeat('0', 64);
         $recordedAt = CarbonImmutable::now()->startOfSecond();
+        $entityType = strtoupper(trim((string) ($payload['entity_type'] ?? 'SYSTEM')));
+        $entityPublicId = trim((string) ($payload['entity_public_id'] ?? 'sys'));
 
         $beforeState = $payload['before_state'] ?? null;
         $afterState = $payload['after_state'] ?? null;
@@ -39,8 +41,8 @@ class EnterpriseHardeningService
             $previousHash,
             $actor,
             $action,
-            (string) ($payload['entity_type'] ?? 'SYSTEM'),
-            (string) ($payload['entity_public_id'] ?? 'sys'),
+            $entityType,
+            $entityPublicId,
             $beforeState,
             $afterState,
             $recordedAt->toIso8601String()
@@ -50,8 +52,8 @@ class EnterpriseHardeningService
             'company_uuid' => $companyUuid,
             'actor_email' => $actor,
             'action_key' => $action,
-            'entity_type' => strtoupper(trim((string) ($payload['entity_type'] ?? 'SYSTEM'))),
-            'entity_public_id' => trim((string) ($payload['entity_public_id'] ?? 'sys')),
+            'entity_type' => $entityType,
+            'entity_public_id' => $entityPublicId,
             'before_state' => $beforeState,
             'after_state' => $afterState,
             'previous_hash' => $previousHash,
@@ -180,9 +182,34 @@ class EnterpriseHardeningService
             $action,
             $entityType,
             $entityPublicId,
-            json_encode($beforeState),
-            json_encode($afterState),
+            json_encode($this->normalizeState($beforeState)),
+            json_encode($this->normalizeState($afterState)),
             $recordedIso,
         ]));
+    }
+
+    /**
+     * Sort nested associative arrays recursively so MySQL JSON key ordering never alters hashes.
+     *
+     * @param  array<string, mixed>|null  $state
+     * @return array<string, mixed>|null
+     */
+    private function normalizeState(?array $state): ?array
+    {
+        if ($state === null) {
+            return null;
+        }
+
+        foreach ($state as $key => $value) {
+            if (is_array($value)) {
+                $state[$key] = $this->normalizeState($value);
+            }
+        }
+
+        if (! array_is_list($state)) {
+            ksort($state);
+        }
+
+        return $state;
     }
 }

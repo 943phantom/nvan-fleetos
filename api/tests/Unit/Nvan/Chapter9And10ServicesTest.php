@@ -55,7 +55,11 @@ class Chapter9And10ServicesTest extends TestCase
             'action_key' => 'POD_APPROVED',
             'entity_type' => 'PodSubmission',
             'entity_public_id' => 'pod_01',
-            'after_state' => ['status' => 'DELIVERED'],
+            'after_state' => [
+                'status' => 'DELIVERED',
+                'tags' => ['clean', 'geostamped'],
+                'meta' => ['z' => 1, 'a' => 2],
+            ],
         ]);
         $this->assertSame($a1->entry_hash, $a2->previous_hash);
 

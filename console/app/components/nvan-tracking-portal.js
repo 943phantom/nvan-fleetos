@@ -8,7 +8,7 @@ export default class NvanTrackingPortalComponent extends Component {
     @service notifications;
 
     @tracked tracking = null;
-    @tracked isBusy = false;
+    @tracked isBusy;
 
     constructor() {
         super(...arguments);

@@ -9,7 +9,7 @@ export default class NvanDriverPodShellComponent extends Component {
     @service fetch;
     @service notifications;
 
-    @tracked isBusy = false;
+    @tracked isBusy;
     @tracked podInfo = null;
     @tracked receiverName = '';
     @tracked handwrittenRemarks = '';
