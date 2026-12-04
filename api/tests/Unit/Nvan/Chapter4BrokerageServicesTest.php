@@ -80,7 +80,7 @@ class Chapter4BrokerageServicesTest extends TestCase
             ]);
             $this->fail('Expected suspended broker guard');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('SUSPENDED', $e->getMessage());
+            $this->assertStringContainsString('suspended/blacklisted', $e->getMessage());
         }
 
         $broker = MarketBroker::query()->create([
@@ -277,7 +277,7 @@ class Chapter4BrokerageServicesTest extends TestCase
             $svc->swapVehicle($indent->fresh(), 'XX', 'Breakdown');
             $this->fail('Expected bad replacement truck');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('replacement vehicle', $e->getMessage());
+            $this->assertStringContainsString('replacement Indian vehicle', $e->getMessage());
         }
 
         try {
@@ -291,7 +291,7 @@ class Chapter4BrokerageServicesTest extends TestCase
         $this->assertSame('RJ14TC9911', $swapped->vehicle_registration);
         $this->assertSame('GJ01MK7700', $swapped->original_vehicle_registration);
         $lhcSwapped = $svc->generateLhc($swapped->fresh());
-        $this->assertStringContainsString('TRANSSHIPMENT ADDENDUM', $lhcSwapped['document_html']);
+        $this->assertStringContainsString('Transshipment Addendum', $lhcSwapped['document_html']);
 
         // Advance cap guard (70% of 50,000 = 35,000) & bypass override
         try {
