@@ -12,7 +12,6 @@ use App\Services\Nvan\CustomerPortalAndCommsService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -118,7 +117,6 @@ class Chapter8PortalCommsTest extends TestCase
                 throw new \RuntimeException('wa down');
             },
         ]);
-        Mail::fake();
 
         config(['services.nvan_whatsapp.webhook_url' => 'https://hooks.wa.ok/send']);
         $wa = $svc->dispatchMilestoneNotification([

@@ -54,7 +54,10 @@ class Chapter6PodServicesTest extends TestCase
                         ],
                     ]],
                 ], 200)
-                ->pushStatus(500),
+                ->pushStatus(500)
+                ->push(function () {
+                    throw new \RuntimeException('gemini timeout');
+                }),
         ]);
 
         config(['services.nvan_gemini.api_key' => 'test-free-key']);
@@ -66,6 +69,11 @@ class Chapter6PodServicesTest extends TestCase
         $fallbackDamage = $svc->analyzePodImageWithVision(base64_encode('jpeg-bytes'), '2 bags torn on pallet 3');
         $this->assertSame('LOCAL_DETERMINISTIC', $fallbackDamage['ocr_provider']);
         $this->assertTrue($fallbackDamage['has_shortage_or_damage']);
+
+        // Third call throws connection exception -> catch branch falls back cleanly
+        $fallbackException = $svc->analyzePodImageWithVision(base64_encode('jpeg-bytes'), 'clean delivery');
+        $this->assertSame('LOCAL_DETERMINISTIC', $fallbackException['ocr_provider']);
+        $this->assertFalse($fallbackException['has_shortage_or_damage']);
         config(['services.nvan_gemini.api_key' => null]);
 
         // Create linked indent
