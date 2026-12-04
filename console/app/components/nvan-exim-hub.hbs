@@ -1,0 +1,365 @@
+<div class="nvan-exim-hub rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-base font-semibold text-white">FleetOS EXIM Ocean, Port &amp; Container Hub (FastExim)</h2>
+            <p class="text-xs text-zinc-400">ISO Containers, Dual RFID Seals, AIS Maritime Tracking, Port Berthing, Demurrage Alarms &amp; EXIM Document Vault</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                data-test-exim-tab="shipments"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "shipments") "bg-cyan-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "shipments")}}
+            >
+                Vessels &amp; AIS
+            </button>
+            <button
+                type="button"
+                data-test-exim-tab="containers"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "containers") "bg-cyan-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "containers")}}
+            >
+                Containers &amp; Seals
+            </button>
+            <button
+                type="button"
+                data-test-exim-tab="demurrage"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "demurrage") "bg-cyan-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "demurrage")}}
+            >
+                Demurrage &amp; JIT
+            </button>
+            <button
+                type="button"
+                data-test-exim-tab="vault"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "vault") "bg-cyan-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "vault")}}
+            >
+                Document Vault
+            </button>
+        </div>
+    </div>
+
+    {{#if (eq this.activeTab "shipments")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-4">
+                <input
+                    type="text"
+                    aria-label="EXIM Job Number"
+                    data-test-exim-job
+                    value={{this.jobNumber}}
+                    placeholder="FX-2026-001"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "jobNumber")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Shipper Name"
+                    data-test-exim-shipper
+                    value={{this.shipperName}}
+                    placeholder="Shanghai Polymers"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "shipperName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Consignee Name"
+                    data-test-exim-consignee
+                    value={{this.consigneeName}}
+                    placeholder="Gujarat Petrochem"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "consigneeName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="Vessel Name"
+                    data-test-exim-vessel
+                    value={{this.vesselName}}
+                    placeholder="MSC OSCAR"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "vesselName")}}
+                />
+                <input
+                    type="text"
+                    aria-label="IMO Number"
+                    data-test-exim-imo
+                    value={{this.imoNumber}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "imoNumber")}}
+                />
+                <select
+                    aria-label="Destination Indian Port"
+                    data-test-exim-port
+                    value={{this.destinationPortCode}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "destinationPortCode")}}
+                >
+                    <option value="INMUN">INMUN — Adani Mundra</option>
+                    <option value="INHZA">INHZA — Hazira Port</option>
+                    <option value="INNSA">INNSA — JNPA Nhava Sheva</option>
+                    <option value="INIXY">INIXY — Deendayal Kandla</option>
+                </select>
+                <select
+                    aria-label="Port Milestone"
+                    data-test-exim-milestone
+                    value={{this.nextMilestone}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "nextMilestone")}}
+                >
+                    <option value="AT_ANCHORAGE">At Anchorage</option>
+                    <option value="BERTHED_DISCHARGING">Berthed &amp; Discharging</option>
+                    <option value="CUSTOMS_CLEARED">Customs Cleared</option>
+                    <option value="GROUNDED_IN_CFS">Grounded in CFS</option>
+                    <option value="GATE_OUT_ON_TRAILER">Gate-Out on Trailer</option>
+                </select>
+                <input
+                    type="text"
+                    aria-label="Berth Terminal"
+                    data-test-exim-terminal
+                    value={{this.berthTerminal}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "berthTerminal")}}
+                />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    data-test-create-exim-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.createShipment}}
+                >
+                    Create EXIM Job
+                </button>
+                {{#if this.activeShipment}}
+                    <button
+                        type="button"
+                        data-test-poll-ais-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.pollAis}}
+                    >
+                        Poll AIS Telemetry
+                    </button>
+                    <button
+                        type="button"
+                        data-test-advance-milestone-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.advanceMilestone}}
+                    >
+                        Advance Port Milestone
+                    </button>
+                {{/if}}
+            </div>
+
+            {{#if this.activeShipment}}
+                <div data-test-exim-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Job <strong>{{this.activeShipment.job_number}}</strong> |
+                    Vessel: <strong>{{this.activeShipment.vessel_name}}</strong> |
+                    Port: <strong>{{this.activeShipment.destination_port_code}}</strong> |
+                    Milestone: <strong>{{this.activeShipment.milestone_status}}</strong>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "containers")}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeShipment}}
+                <div class="grid gap-3 md:grid-cols-5">
+                    <input
+                        type="text"
+                        aria-label="ISO Container Number"
+                        data-test-container-number
+                        value={{this.containerNumber}}
+                        placeholder="MSCU1234567"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "containerNumber")}}
+                    />
+                    <select
+                        aria-label="ISO Size Type"
+                        data-test-container-size
+                        value={{this.isoSizeType}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "change" (fn this.updateField "isoSizeType")}}
+                    >
+                        <option value="20FT_STD">20ft Standard</option>
+                        <option value="40FT_HC">40ft High Cube</option>
+                        <option value="40FT_FLAT_RACK">40ft Flat Rack</option>
+                        <option value="40FT_REEFER">40ft Reefer</option>
+                    </select>
+                    <input
+                        type="text"
+                        aria-label="Cargo Weight kg"
+                        data-test-cargo-weight
+                        value={{this.cargoWeightKg}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "cargoWeightKg")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="Bottle Seal Number"
+                        data-test-bottle-seal
+                        value={{this.bottleSealNumber}}
+                        placeholder="BTL-88991"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "bottleSealNumber")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="Customs RFID Seal Number"
+                        data-test-rfid-seal
+                        value={{this.customsRfidSealNumber}}
+                        placeholder="RFID-IN-4411"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "customsRfidSealNumber")}}
+                    />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        data-test-register-container-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.registerContainer}}
+                    >
+                        Register ISO Container
+                    </button>
+                    {{#if this.activeContainer}}
+                        <button
+                            type="button"
+                            data-test-verify-seals-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                            {{on "click" this.verifyDualSeals}}
+                        >
+                            Verify Dual Seals
+                        </button>
+                    {{/if}}
+                </div>
+
+                {{#if this.activeContainer}}
+                    <div data-test-container-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                        Container <strong>{{this.activeContainer.container_number}}</strong> |
+                        VGM: <strong>{{this.activeContainer.vgm_weight_kg}} kg</strong> |
+                        Status: <strong>{{this.activeContainer.status}}</strong>
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="text-xs text-zinc-400">Create an EXIM shipment first to register ISO containers and verify dual seals.</p>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "demurrage")}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeShipment}}
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        data-test-check-demurrage-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.checkDemurrage}}
+                    >
+                        Evaluate Demurrage Alarm
+                    </button>
+                    <input
+                        type="text"
+                        aria-label="JIT Trailer Trip ID"
+                        data-test-jit-trip-id
+                        value={{this.jitTripId}}
+                        placeholder="trp_..."
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "jitTripId")}}
+                    />
+                    <button
+                        type="button"
+                        data-test-dispatch-jit-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.dispatchJitTrailer}}
+                    >
+                        Dispatch JIT Trailer
+                    </button>
+                </div>
+
+                {{#if this.demurrageReport}}
+                    <div data-test-demurrage-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                        Risk Level: <strong>{{this.demurrageReport.risk_level}}</strong> |
+                        Accrued Ground Rent: Rs. <strong>{{this.demurrageReport.accrued_ground_rent_inr}}</strong>
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="text-xs text-zinc-400">Create an EXIM shipment first to monitor port demurrage free-time and JIT dispatch.</p>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeShipment}}
+                <div class="grid gap-3 md:grid-cols-3">
+                    <select
+                        aria-label="EXIM Document Type"
+                        data-test-doc-type
+                        value={{this.documentType}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "change" (fn this.updateField "documentType")}}
+                    >
+                        <option value="BILL_OF_LADING">Bill of Lading (BL)</option>
+                        <option value="SHIPPING_BILL">Shipping Bill</option>
+                        <option value="E_SANCHIT">e-Sanchit Receipt</option>
+                        <option value="DELIVERY_ORDER">Delivery Order (DO)</option>
+                        <option value="VGM_SLIP">VGM Slip</option>
+                    </select>
+                    <input
+                        type="text"
+                        aria-label="Document Number"
+                        data-test-doc-number
+                        value={{this.documentNumber}}
+                        placeholder="BL-MSC-9901"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "documentNumber")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="Document File URL"
+                        data-test-doc-url
+                        value={{this.fileUrl}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "fileUrl")}}
+                    />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        data-test-upload-doc-btn
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white"
+                        {{on "click" this.uploadDocument}}
+                    >
+                        Archive in EXIM Vault
+                    </button>
+                    {{#if this.activeDocument}}
+                        <button
+                            type="button"
+                            data-test-download-doc-btn
+                            disabled={{this.isBusy}}
+                            class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                            {{on "click" this.authorizeClientDownload}}
+                        >
+                            Authorize Client Download
+                        </button>
+                    {{/if}}
+                </div>
+
+                {{#if this.downloadGrant}}
+                    <div data-test-doc-download-grant class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs">
+                        Authorized: <strong>{{this.downloadGrant.document_number}}</strong> — {{this.downloadGrant.file_url}}
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="text-xs text-zinc-400">Create an EXIM shipment first to manage Shipping Bills, BLs, and Delivery Orders.</p>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>

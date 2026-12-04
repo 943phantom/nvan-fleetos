@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Nvan\BrokerageAndParcelController;
 use App\Http\Controllers\Nvan\ComplianceController;
+use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\FleetOpsController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,4 +78,18 @@ Route::prefix('int/v1/nvan')
         Route::post('/parcels/{id}/exception', [BrokerageAndParcelController::class, 'markParcelException']);
         Route::post('/parcels/{id}/deliver', [BrokerageAndParcelController::class, 'deliverParcel']);
         Route::post('/parcels/interline', [BrokerageAndParcelController::class, 'interlineParcels']);
+
+        // 5.1 - 5.5 Multimodal EXIM Ocean Freight, AIS, Berthing, Demurrage & Vault (FastExim)
+        Route::get('/exim/overview', [EximController::class, 'overview']);
+        Route::get('/exim/shipments', [EximController::class, 'listShipments']);
+        Route::post('/exim/shipments', [EximController::class, 'createShipment']);
+        Route::post('/exim/shipments/{id}/ais-poll', [EximController::class, 'pollAis']);
+        Route::post('/exim/ports/berthing-lineup', [EximController::class, 'parseBerthingLineup']);
+        Route::post('/exim/shipments/{id}/milestone', [EximController::class, 'updateMilestone']);
+        Route::get('/exim/shipments/{id}/demurrage', [EximController::class, 'demurrageStatus']);
+        Route::post('/exim/shipments/{id}/jit-trailer', [EximController::class, 'dispatchJitTrailer']);
+        Route::post('/exim/shipments/{id}/containers', [EximController::class, 'addContainer']);
+        Route::post('/exim/containers/{id}/verify-seals', [EximController::class, 'verifySeals']);
+        Route::post('/exim/shipments/{id}/documents', [EximController::class, 'uploadDocument']);
+        Route::get('/exim/documents/{id}/download', [EximController::class, 'downloadDocument']);
     });
