@@ -15,8 +15,8 @@ on:
         default: true
 
 concurrency:
-  group: nvan-ghcr-${{ github.ref }}
-  cancel-in-progress: true
+  group: nvan-ghcr-native-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   verify-infra:
-    name: Verify Chapter 1 Config & Scripts
+    name: Verify Chapter 1 & DR Config & Scripts
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -40,8 +40,12 @@ jobs:
       - name: Run Package Linker Tests
         run: node --test scripts/package-linker.test.mjs
 
-      - name: Validate Bootstrap Shell Syntax
-        run: bash -n infra/oracle/bootstrap.sh
+      - name: Validate Oracle Shell Scripts Syntax
+        run: |
+          bash -n infra/oracle/bootstrap.sh
+          bash -n infra/oracle/backup-to-r2.sh
+          bash -n infra/oracle/restore-from-r2.sh
+          bash -n infra/oracle/smoke-verify.sh
 
       - name: Validate Docker Compose Config
         run: |
@@ -49,23 +53,33 @@ jobs:
           cp api/.env.example api/.env
           docker compose -f docker-compose.yml -f docker-compose.oracle.yml config --quiet
 
-  build-and-push:
-    name: Build & Push Multi-Arch Images (amd64 + arm64)
+  build-arch:
+    name: Native Build (${{ matrix.arch }})
     needs: verify-infra
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
     env:
       REGISTRY: ghcr.io/${{ github.repository_owner }}
       VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
       GITHUB_AUTH_KEY: ${{ secrets.GITHUB_TOKEN }}
+      PLATFORM: ${{ matrix.platform }}
+      TAG_SUFFIX: -${{ matrix.arch }}
+      GHA_CACHE: 'true'
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Set up QEMU (ARM64 Emulation)
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -77,13 +91,41 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Bake and Push NVAN FleetOS Images
+      - name: Bake and Push Native ${{ matrix.arch }} Images
         uses: docker/bake-action@v5
         with:
           push: ${{ github.event.inputs.push_images != 'false' }}
           targets: nvan-ghcr
           files: |
             ./docker-bake.hcl
-          set: |
-            *.cache-from=type=gha
-            *.cache-to=type=gha,mode=max
+
+  merge-manifests:
+    name: Merge Multi-Arch Manifests (amd64 + arm64)
+    needs: build-arch
+    if: github.event_name != 'pull_request' && github.event.inputs.push_images != 'false'
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create Multi-Arch Image Indexes
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:8}"
+          for img in fleetbase-httpd fleetbase-console fleetbase-api fleetbase-socket; do
+            docker buildx imagetools create \
+              -t "${REGISTRY}/${img}:latest" \
+              -t "${REGISTRY}/${img}:${VERSION}" \
+              -t "${REGISTRY}/${img}:sha-${SHORT_SHA}" \
+              "${REGISTRY}/${img}:${VERSION}-amd64" \
+              "${REGISTRY}/${img}:${VERSION}-arm64"
+          done

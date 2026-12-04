@@ -1,0 +1,30 @@
+<div class="nvan-tracking-portal mx-auto max-w-xl rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-zinc-100 shadow-lg space-y-4">
+    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+            <h1 class="text-lg font-bold text-white">FleetOS Live Consignment Tracker</h1>
+            <p class="text-xs text-zinc-400">Real-Time Milestone, Driver Card &amp; e-POD Vault</p>
+        </div>
+        <button
+            type="button"
+            data-test-track-refresh-btn
+            disabled={{this.isBusy}}
+            class="min-h-12 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200"
+            {{on "click" this.loadTracking}}
+        >
+            Refresh
+        </button>
+    </div>
+
+    {{#if this.tracking}}
+        <div data-test-track-summary class="rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-xs space-y-2">
+            <div>Code: <strong>{{this.tracking.tracking_code}}</strong> ({{this.tracking.source_type}})</div>
+            <div>Route: <strong>{{this.tracking.origin}}</strong> &rarr; <strong>{{this.tracking.destination}}</strong></div>
+            <div>Status: <strong>{{this.tracking.status}}</strong> | Vehicle: <strong>{{this.tracking.vehicle_registration}}</strong></div>
+            {{#if this.tracking.pod_url}}
+                <div data-test-track-pod class="text-emerald-400">Digital POD Ready: {{this.tracking.pod_url}}</div>
+            {{/if}}
+        </div>
+    {{else}}
+        <p class="text-xs text-zinc-400">Loading consignment tracking telemetry...</p>
+    {{/if}}
+</div>

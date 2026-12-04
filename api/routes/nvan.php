@@ -2,8 +2,12 @@
 
 use App\Http\Controllers\Nvan\BrokerageAndParcelController;
 use App\Http\Controllers\Nvan\ComplianceController;
+use App\Http\Controllers\Nvan\CustomerPortalController;
+use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\FleetOpsController;
+use App\Http\Controllers\Nvan\PodController;
+use App\Http\Controllers\Nvan\SaasController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('int/v1/nvan')
@@ -92,4 +96,48 @@ Route::prefix('int/v1/nvan')
         Route::post('/exim/containers/{id}/verify-seals', [EximController::class, 'verifySeals']);
         Route::post('/exim/shipments/{id}/documents', [EximController::class, 'uploadDocument']);
         Route::get('/exim/documents/{id}/download', [EximController::class, 'downloadDocument']);
+
+        // 6.1 - 6.4 Native Unified e-POD Link Management & Vision AI Archival
+        Route::get('/pods/overview', [PodController::class, 'overview']);
+        Route::get('/pods', [PodController::class, 'listPods']);
+        Route::post('/pods/links', [PodController::class, 'createPodLink']);
+
+        // 7.1 - 7.4 Multi-Tenant SaaS, Tiering, Custom Domains, Setup Wizard & RBAC
+        Route::get('/saas/overview', [SaasController::class, 'overview']);
+        Route::get('/saas/tiers', [SaasController::class, 'tiers']);
+        Route::get('/saas/tenants', [SaasController::class, 'listTenants']);
+        Route::post('/saas/tenants', [SaasController::class, 'createTenant']);
+        Route::post('/saas/tenants/{id}/tier', [SaasController::class, 'upgradeTier']);
+        Route::post('/saas/tenants/{id}/domain', [SaasController::class, 'bindDomain']);
+        Route::post('/saas/tenants/{id}/wizard', [SaasController::class, 'runWizard']);
+        Route::post('/saas/tenants/{id}/roles', [SaasController::class, 'assignRole']);
+        Route::post('/saas/roles/{id}/check', [SaasController::class, 'checkPermission']);
+
+        // 8.2 Multi-Channel Customer Notification Dispatcher
+        Route::get('/notifications', [CustomerPortalController::class, 'listNotifications']);
+        Route::post('/notifications/dispatch', [CustomerPortalController::class, 'sendNotification']);
+
+        // 10.1 - 10.4 Immutable Audit Ledger, DR R2 Backup Manifest & System Diagnostics
+        Route::get('/security/audit-logs', [EnterpriseHardeningController::class, 'listAuditLogs']);
+        Route::post('/security/audit-logs', [EnterpriseHardeningController::class, 'appendAuditLog']);
+        Route::post('/security/audit-logs/verify', [EnterpriseHardeningController::class, 'verifyAuditChain']);
+        Route::post('/system/backup-manifest', [EnterpriseHardeningController::class, 'backupManifest']);
+        Route::get('/system/diagnostics', [EnterpriseHardeningController::class, 'diagnostics']);
+    });
+
+// 8.1, 8.3 & 9.2 Public Customer Tracking Portal, Case Studies & Showcase ROI Calculator
+Route::prefix('int/v1/nvan/public')
+    ->middleware(['api'])
+    ->group(function () {
+        Route::get('/track/{trackingCode}', [CustomerPortalController::class, 'trackPublic']);
+        Route::get('/roi-estimate', [CustomerPortalController::class, 'roiEstimate']);
+        Route::get('/case-studies', [EnterpriseHardeningController::class, 'gtmPlaybook']);
+    });
+
+// 6.1 Zero-Install Driver e-POD Shell (token-authenticated public short-link API)
+Route::prefix('int/v1/nvan/pod')
+    ->middleware(['api'])
+    ->group(function () {
+        Route::get('/{token}', [PodController::class, 'showPublicPod']);
+        Route::post('/{token}/submit', [PodController::class, 'submitPublicPod']);
     });

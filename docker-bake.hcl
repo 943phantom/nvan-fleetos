@@ -4,6 +4,9 @@ variable "VERSION" { default = "latest" }
 variable "CACHE" { default = "" }
 variable "GCP" { default = false }
 variable "GITHUB_AUTH_KEY" { default = "" }
+variable "PLATFORM" { default = "" }
+variable "TAG_SUFFIX" { default = "" }
+variable "GHA_CACHE" { default = "false" }
 
 group "default" {
   targets = ["app", "app-httpd"]
@@ -56,30 +59,36 @@ target "app" {
 target "app-httpd" {
   context    = "./"
   dockerfile = "docker/httpd/Dockerfile"
-  platforms  = ["linux/amd64", "linux/arm64"]
+  platforms  = notequal("", PLATFORM) ? [PLATFORM] : ["linux/amd64", "linux/arm64"]
 
   tags = notequal("", REGISTRY) ? formatlist(
     GCP ? "${REGISTRY}/app-httpd:%s" : "${REGISTRY}/fleetbase-httpd:%s",
-    compact(["latest", VERSION])
+    compact([notequal("", TAG_SUFFIX) ? "${VERSION}${TAG_SUFFIX}" : "latest", equal("", TAG_SUFFIX) ? VERSION : ""])
   ) : []
+
+  cache-from = equal("true", GHA_CACHE) ? ["type=gha,scope=httpd${TAG_SUFFIX}"] : []
+  cache-to   = equal("true", GHA_CACHE) ? ["type=gha,mode=max,scope=httpd${TAG_SUFFIX}"] : []
 }
 
 target "fleetbase-console" {
   context    = "./console"
   dockerfile = "Dockerfile"
-  platforms  = ["linux/amd64", "linux/arm64"]
+  platforms  = notequal("", PLATFORM) ? [PLATFORM] : ["linux/amd64", "linux/arm64"]
 
   tags = notequal("", REGISTRY) ? formatlist(
     "${REGISTRY}/fleetbase-console:%s",
-    compact(["latest", VERSION])
+    compact([notequal("", TAG_SUFFIX) ? "${VERSION}${TAG_SUFFIX}" : "latest", equal("", TAG_SUFFIX) ? VERSION : ""])
   ) : []
+
+  cache-from = equal("true", GHA_CACHE) ? ["type=gha,scope=console${TAG_SUFFIX}"] : []
+  cache-to   = equal("true", GHA_CACHE) ? ["type=gha,mode=max,scope=console${TAG_SUFFIX}"] : []
 }
 
 target "fleetbase-api" {
   context    = "./"
   dockerfile = "docker/Dockerfile"
   target     = "app-release"
-  platforms  = ["linux/amd64", "linux/arm64"]
+  platforms  = notequal("", PLATFORM) ? [PLATFORM] : ["linux/amd64", "linux/arm64"]
 
   args = {
     GITHUB_AUTH_KEY = "${GITHUB_AUTH_KEY}"
@@ -87,17 +96,23 @@ target "fleetbase-api" {
 
   tags = notequal("", REGISTRY) ? formatlist(
     "${REGISTRY}/fleetbase-api:%s",
-    compact(["latest", VERSION])
+    compact([notequal("", TAG_SUFFIX) ? "${VERSION}${TAG_SUFFIX}" : "latest", equal("", TAG_SUFFIX) ? VERSION : ""])
   ) : []
+
+  cache-from = equal("true", GHA_CACHE) ? ["type=gha,scope=api${TAG_SUFFIX}"] : []
+  cache-to   = equal("true", GHA_CACHE) ? ["type=gha,mode=max,scope=api${TAG_SUFFIX}"] : []
 }
 
 target "fleetbase-socket" {
   context    = "./socket"
   dockerfile = "Dockerfile"
-  platforms  = ["linux/amd64", "linux/arm64"]
+  platforms  = notequal("", PLATFORM) ? [PLATFORM] : ["linux/amd64", "linux/arm64"]
 
   tags = notequal("", REGISTRY) ? formatlist(
     "${REGISTRY}/fleetbase-socket:%s",
-    compact(["latest", VERSION])
+    compact([notequal("", TAG_SUFFIX) ? "${VERSION}${TAG_SUFFIX}" : "latest", equal("", TAG_SUFFIX) ? VERSION : ""])
   ) : []
+
+  cache-from = equal("true", GHA_CACHE) ? ["type=gha,scope=socket${TAG_SUFFIX}"] : []
+  cache-to   = equal("true", GHA_CACHE) ? ["type=gha,mode=max,scope=socket${TAG_SUFFIX}"] : []
 }

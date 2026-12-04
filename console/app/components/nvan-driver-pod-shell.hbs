@@ -1,0 +1,82 @@
+<div class="nvan-driver-pod-shell mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-zinc-100 shadow-lg space-y-4">
+    <div>
+        <h1 class="text-lg font-bold text-white">FleetOS Driver e-POD Capture</h1>
+        <p class="text-xs text-zinc-400">Zero-Install Geostamped Delivery Verification</p>
+    </div>
+
+    {{#if this.podInfo}}
+        <div data-test-pod-info class="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs">
+            Consignee: <strong>{{this.podInfo.consignee_name}}</strong> |
+            Status: <strong>{{this.podInfo.status}}</strong>
+        </div>
+    {{/if}}
+
+    <div class="space-y-3">
+        <input
+            type="text"
+            aria-label="Receiver Name"
+            data-test-driver-pod-receiver
+            value={{this.receiverName}}
+            placeholder="Gate Receiver Name"
+            class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white"
+            {{on "input" (fn this.updateField "receiverName")}}
+        />
+        <input
+            type="text"
+            aria-label="Handwritten Remarks"
+            data-test-driver-pod-remarks
+            value={{this.handwrittenRemarks}}
+            placeholder="Clean delivery / shortage notes"
+            class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white"
+            {{on "input" (fn this.updateField "handwrittenRemarks")}}
+        />
+        <div class="grid grid-cols-2 gap-2">
+            <input
+                type="text"
+                aria-label="GPS Latitude"
+                data-test-driver-pod-lat
+                value={{this.capturedLat}}
+                class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white"
+                {{on "input" (fn this.updateField "capturedLat")}}
+            />
+            <input
+                type="text"
+                aria-label="GPS Longitude"
+                data-test-driver-pod-lng
+                value={{this.capturedLng}}
+                class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white"
+                {{on "input" (fn this.updateField "capturedLng")}}
+            />
+        </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+        <button
+            type="button"
+            data-test-driver-pod-submit-btn
+            disabled={{this.isBusy}}
+            class="min-h-12 flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+            {{on "click" this.submitPod}}
+        >
+            Submit Geostamped POD
+        </button>
+        {{#if this.offlinePending}}
+            <button
+                type="button"
+                data-test-driver-pod-sync-btn
+                disabled={{this.isBusy}}
+                class="min-h-12 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+                {{on "click" this.syncOfflineQueue}}
+            >
+                Sync Offline Queue
+            </button>
+        {{/if}}
+    </div>
+
+    {{#if this.submittedPod}}
+        <div data-test-driver-pod-result class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs">
+            Result: <strong>{{this.submittedPod.status}}</strong> |
+            Archive: <strong>{{this.submittedPod.r2_archive_url}}</strong>
+        </div>
+    {{/if}}
+</div>

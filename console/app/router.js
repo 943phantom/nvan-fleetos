@@ -31,6 +31,9 @@ Router.map(function () {
         this.route('for-driver', { path: '/fleet/:public_id' });
         this.route('for-user', { path: '/org/:public_id' });
     });
+    this.route('pod', { path: '/pod/:pod_token' });
+    this.route('track', { path: '/track/:tracking_code' });
+    this.route('showcase');
     this.route('console', { path: '/' }, function () {
         this.route('home', { path: '/' });
         this.route('notifications');

@@ -1,0 +1,175 @@
+<div class="nvan-saas-hub rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-base font-semibold text-white">FleetOS Commercial SaaS, Multi-Tenancy &amp; RBAC Hub</h2>
+            <p class="text-xs text-zinc-400">Organization Isolation, Custom Domains, Subscription Tiering, Setup Wizard &amp; Granular RBAC</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                data-test-saas-tab="tenants"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "tenants") "bg-indigo-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "tenants")}}
+            >
+                Tenants &amp; Tiers
+            </button>
+            <button
+                type="button"
+                data-test-saas-tab="wizard"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "wizard") "bg-indigo-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "wizard")}}
+            >
+                Setup Wizard
+            </button>
+            <button
+                type="button"
+                data-test-saas-tab="rbac"
+                class="min-h-12 rounded-lg px-3.5 py-2 text-xs font-medium transition {{if (eq this.activeTab "rbac") "bg-indigo-600 text-white" "bg-zinc-900 text-zinc-300 border border-zinc-800"}}"
+                {{on "click" (fn this.selectTab "rbac")}}
+            >
+                RBAC Roles
+            </button>
+        </div>
+    </div>
+
+    {{#if (eq this.activeTab "tenants")}}
+        <div class="mt-4 space-y-4">
+            <div class="grid gap-3 md:grid-cols-3">
+                <input
+                    type="text"
+                    aria-label="Tenant Organization Name"
+                    data-test-saas-org-name
+                    value={{this.organizationName}}
+                    placeholder="NVAN Logistics Pvt Ltd"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "organizationName")}}
+                />
+                <select
+                    aria-label="Subscription Tier"
+                    data-test-saas-tier
+                    value={{this.subscriptionTier}}
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "change" (fn this.updateField "subscriptionTier")}}
+                >
+                    <option value="FLEET_OWNER_PRO">Tier 1: Fleet Owner Pro</option>
+                    <option value="BROKERAGE_LTL_SUITE">Tier 2: Brokerage &amp; LTL Suite</option>
+                    <option value="MULTIMODAL_FORWARDER">Tier 3: Multimodal Forwarder</option>
+                    <option value="ENTERPRISE_GLOBAL_LSOS">Tier 4: Enterprise Global LSOS</option>
+                </select>
+                <input
+                    type="text"
+                    aria-label="Custom Domain"
+                    data-test-saas-domain
+                    value={{this.customDomain}}
+                    placeholder="ops.nvanlogistics.com"
+                    class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "customDomain")}}
+                />
+            </div>
+
+            <button
+                type="button"
+                data-test-provision-tenant-btn
+                disabled={{this.isBusy}}
+                class="min-h-12 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+                {{on "click" this.provisionTenant}}
+            >
+                Provision SaaS Tenant
+            </button>
+
+            {{#if this.activeTenant}}
+                <div data-test-saas-tenant-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                    Tenant <strong>{{this.activeTenant.organization_name}}</strong> |
+                    Tier: <strong>{{this.activeTenant.subscription_tier}}</strong> |
+                    Domain: <strong>{{this.activeTenant.custom_domain}}</strong>
+                </div>
+            {{/if}}
+        </div>
+    {{else if (eq this.activeTab "wizard")}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeTenant}}
+                <textarea
+                    aria-label="Vehicles CSV"
+                    data-test-saas-csv
+                    value={{this.vehiclesCsv}}
+                    rows="3"
+                    class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    {{on "input" (fn this.updateField "vehiclesCsv")}}
+                ></textarea>
+                <button
+                    type="button"
+                    data-test-run-wizard-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.runWizard}}
+                >
+                    Import Hubs &amp; Vehicles CSV
+                </button>
+                {{#if this.wizardSummary}}
+                    <div data-test-wizard-summary class="rounded-lg border border-emerald-800 bg-emerald-950/30 p-3 text-xs">
+                        Hubs: <strong>{{this.wizardSummary.branch_hubs_count}}</strong> |
+                        Vehicles Imported: <strong>{{this.wizardSummary.vehicles_imported}}</strong>
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="text-xs text-zinc-400">Provision a tenant first to run the self-service onboarding wizard.</p>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="mt-4 space-y-4">
+            {{#if this.activeTenant}}
+                <div class="grid gap-3 md:grid-cols-3">
+                    <input
+                        type="email"
+                        aria-label="User Email"
+                        data-test-rbac-email
+                        value={{this.userEmail}}
+                        placeholder="ops@nvanlogistics.com"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "userEmail")}}
+                    />
+                    <input
+                        type="text"
+                        aria-label="User Name"
+                        data-test-rbac-name
+                        value={{this.userName}}
+                        placeholder="Yash Supervisor"
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "input" (fn this.updateField "userName")}}
+                    />
+                    <select
+                        aria-label="RBAC Role"
+                        data-test-rbac-role
+                        value={{this.roleKey}}
+                        class="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                        {{on "change" (fn this.updateField "roleKey")}}
+                    >
+                        <option value="PLATFORM_SUPERADMIN">Platform SuperAdmin</option>
+                        <option value="DISPATCH_SUPERVISOR">Dispatch Supervisor</option>
+                        <option value="BILLING_CLERK">Billing Clerk</option>
+                        <option value="FLEET_MANAGER">Fleet Manager</option>
+                        <option value="SAFETY_AUDITOR">Safety Auditor</option>
+                        <option value="DRIVER">Driver</option>
+                        <option value="CONSIGNOR_CUSTOMER">Consignor Customer</option>
+                    </select>
+                </div>
+                <button
+                    type="button"
+                    data-test-assign-role-btn
+                    disabled={{this.isBusy}}
+                    class="min-h-12 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+                    {{on "click" this.assignRbacRole}}
+                >
+                    Assign RBAC Role
+                </button>
+                {{#if this.activeAssignment}}
+                    <div data-test-rbac-summary class="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs">
+                        Assigned <strong>{{this.activeAssignment.role_key}}</strong> to <strong>{{this.activeAssignment.user_email}}</strong>
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="text-xs text-zinc-400">Provision a tenant first to assign granular RBAC roles.</p>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>
