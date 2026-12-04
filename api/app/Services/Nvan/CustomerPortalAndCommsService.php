@@ -150,8 +150,10 @@ class CustomerPortalAndCommsService
         }
 
         if ($deliveryStatus !== 'SENT' && $email !== null) {
-            Mail::raw($messageBody, function ($msg) use ($email, $trackingCode, $event) {
-                $msg->to($email)->subject("FleetOS {$event}: {$trackingCode}");
+            $fromAddress = (string) (config('mail.from.address') ?: 'noreply@fleetos.9er.me');
+            $fromName = (string) (config('mail.from.name') ?: 'NVAN FleetOS');
+            Mail::raw($messageBody, function ($msg) use ($email, $fromAddress, $fromName, $trackingCode, $event) {
+                $msg->from($fromAddress, $fromName)->to($email)->subject("FleetOS {$event}: {$trackingCode}");
             });
             $channelUsed = 'EMAIL_FALLBACK';
             $deliveryStatus = 'SENT';
