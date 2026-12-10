@@ -33,9 +33,7 @@ Router.map(function () {
     });
     this.route('pod', { path: '/pod/:pod_token' });
     this.route('track', { path: '/track/:tracking_code' });
-    this.route('showcase', function () {
-        this.route('index', { path: '/' });
-    });
+    this.route('showcase', { path: '/nvan/showcase' });
     this.route('console', { path: '/' }, function () {
         this.route('home', { path: '/' });
         this.route('notifications');
