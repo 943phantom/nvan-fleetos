@@ -172,4 +172,12 @@
             {{/if}}
         </div>
     {{/if}}
+
+    <NvanRecordsBrowser
+        @title="Saved SaaS Tenants"
+        @endpoint="nvan/saas/tenants"
+        @exportName="nvan-saas-tenants"
+        @columns={{this.tenantColumns}}
+        @onSelect={{this.selectTenant}}
+    />
 </div>

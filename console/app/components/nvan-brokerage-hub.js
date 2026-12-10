@@ -203,6 +203,43 @@ export default class NvanBrokerageHubComponent extends Component {
         });
     }
 
+    brokerColumns = [
+        { key: 'public_id', label: 'Broker ID' },
+        { key: 'vendor_name', label: 'Broker' },
+        { key: 'pan_number', label: 'PAN' },
+        { key: 'tds_section', label: 'TDS' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    indentColumns = [
+        { key: 'public_id', label: 'Indent ID' },
+        { key: 'indent_number', label: 'Indent #' },
+        { key: 'customer_name', label: 'Customer' },
+        { key: 'vehicle_registration', label: 'Truck' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    parcelColumns = [
+        { key: 'public_id', label: 'Parcel ID' },
+        { key: 'token_number', label: 'Token #' },
+        { key: 'booking_hub', label: 'From' },
+        { key: 'destination_hub', label: 'To' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    @action selectBroker(row) {
+        this.createdBroker = row;
+        this.brokerId = row.public_id;
+    }
+
+    @action selectIndent(row) {
+        this.activeIndent = row;
+    }
+
+    @action selectParcel(row) {
+        this.activeParcel = row;
+    }
+
     @action async markParcelDelivered() {
         await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/parcels/${this.activeParcel.public_id}/deliver`, {

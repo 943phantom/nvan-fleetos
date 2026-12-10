@@ -1,0 +1,105 @@
+<div class="nvan-records-browser mt-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs text-zinc-200 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+            <span class="font-semibold text-zinc-100">{{@title}}</span>
+            {{#if this.hasLoaded}}
+                <span data-test-records-count class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">
+                    {{this.filteredRows.length}}
+                </span>
+            {{/if}}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button
+                type="button"
+                data-test-records-toggle-btn
+                disabled={{this.isBusy}}
+                class="min-h-9 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200"
+                {{on "click" this.toggleOpen}}
+            >
+                {{if this.isOpen "Hide Saved" "View Saved"}}
+            </button>
+            <button
+                type="button"
+                data-test-records-refresh-btn
+                disabled={{this.isBusy}}
+                class="min-h-9 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200"
+                {{on "click" this.loadRows}}
+            >
+                Refresh
+            </button>
+            <button
+                type="button"
+                data-test-records-csv-btn
+                disabled={{this.isBusy}}
+                class="min-h-9 rounded-lg border border-emerald-700 bg-emerald-950/50 px-3 py-1.5 text-xs font-medium text-emerald-300"
+                {{on "click" this.exportCsv}}
+            >
+                Download CSV
+            </button>
+            <button
+                type="button"
+                data-test-records-json-btn
+                disabled={{this.isBusy}}
+                class="min-h-9 rounded-lg border border-sky-700 bg-sky-950/50 px-3 py-1.5 text-xs font-medium text-sky-300"
+                {{on "click" this.exportJson}}
+            >
+                Download JSON
+            </button>
+        </div>
+    </div>
+
+    {{#if this.isOpen}}
+        <div class="space-y-2">
+            <input
+                type="text"
+                aria-label="Filter saved records"
+                data-test-records-search
+                value={{this.searchQuery}}
+                placeholder="Search saved records..."
+                class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-white"
+                {{on "input" this.updateSearch}}
+            />
+
+            {{#if this.filteredRows.length}}
+                <div class="overflow-x-auto rounded-lg border border-zinc-800">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-zinc-900 text-zinc-400">
+                            <tr>
+                                {{#each @columns as |col|}}
+                                    <th class="px-2.5 py-2 font-medium">{{col.label}}</th>
+                                {{/each}}
+                                {{#if @onSelect}}
+                                    <th class="px-2.5 py-2 font-medium text-right">Action</th>
+                                {{/if}}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-800">
+                            {{#each this.filteredRows as |row|}}
+                                <tr class="hover:bg-zinc-900/60">
+                                    {{#each @columns as |col|}}
+                                        <td class="px-2.5 py-1.5 text-zinc-200">{{get row col.key}}</td>
+                                    {{/each}}
+                                    {{#if @onSelect}}
+                                        <td class="px-2.5 py-1.5 text-right">
+                                            <button
+                                                type="button"
+                                                data-test-records-select-btn
+                                                class="rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                                                {{on "click" (fn this.selectRow row)}}
+                                            >
+                                                Select
+                                            </button>
+                                        </td>
+                                    {{/if}}
+                                </tr>
+                            {{/each}}
+                        </tbody>
+                    </table>
+                </div>
+            {{else}}
+                <p data-test-records-empty class="text-xs text-zinc-400">No saved records found.</p>
+            {{/if}}
+        </div>
+    {{/if}}
+</div>

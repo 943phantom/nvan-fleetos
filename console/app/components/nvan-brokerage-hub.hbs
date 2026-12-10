@@ -478,4 +478,26 @@
             {{/if}}
         </div>
     {{/if}}
+
+    <NvanRecordsBrowser
+        @title="Saved Market Brokers"
+        @endpoint="nvan/brokerage/brokers"
+        @exportName="nvan-market-brokers"
+        @columns={{this.brokerColumns}}
+        @onSelect={{this.selectBroker}}
+    />
+    <NvanRecordsBrowser
+        @title="Saved Brokerage Indents"
+        @endpoint="nvan/brokerage/indents"
+        @exportName="nvan-brokerage-indents"
+        @columns={{this.indentColumns}}
+        @onSelect={{this.selectIndent}}
+    />
+    <NvanRecordsBrowser
+        @title="Saved LTL Parcels"
+        @endpoint="nvan/parcels"
+        @exportName="nvan-ltl-parcels"
+        @columns={{this.parcelColumns}}
+        @onSelect={{this.selectParcel}}
+    />
 </div>

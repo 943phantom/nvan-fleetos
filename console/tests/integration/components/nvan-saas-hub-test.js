@@ -80,4 +80,18 @@ module('Integration | Component | nvan-saas-hub', function (hooks) {
         await click('[data-test-provision-tenant-btn]');
         assert.strictEqual(errors.length, 1);
     });
+
+    test('it loads and selects saved SaaS tenants', async function (assert) {
+        class FetchStub extends Service {
+            get() {
+                return Promise.resolve({ data: [{ public_id: 'tnt_s1', organization_name: 'Saved Logistics', subscription_tier: 'FLEET_OWNER_PRO' }] });
+            }
+        }
+        this.owner.register('service:fetch', FetchStub);
+
+        await render(hbs`<NvanSaasHub />`);
+        await click('[data-test-records-toggle-btn]');
+        await click('[data-test-records-select-btn]');
+        assert.dom('[data-test-tenant-summary]').includesText('Saved Logistics');
+    });
 });

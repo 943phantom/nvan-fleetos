@@ -269,4 +269,25 @@ module('Integration | Component | nvan-compliance-hub', function (hooks) {
 
         assert.strictEqual(errors.length, 1);
     });
+
+    test('it loads and selects saved lorry receipts from the records browser', async function (assert) {
+        class FetchStub extends Service {
+            get(path) {
+                if (path === 'nvan/lorry-receipts') {
+                    return Promise.resolve({
+                        data: [{ lr_number: 'LR-SAVED-1', total_freight_amount: 12000, igst_amount: 600, cgst_amount: 0, sgst_amount: 0 }],
+                    });
+                }
+                return Promise.resolve({ data: [] });
+            }
+        }
+        this.owner.register('service:fetch', FetchStub);
+
+        await render(hbs`<NvanComplianceHub />`);
+        const toggles = document.querySelectorAll('[data-test-records-toggle-btn]');
+        await click(toggles[0]);
+        await click('[data-test-records-select-btn]');
+        await click('[data-test-nvan-tab="lr"]');
+        assert.dom('[data-test-lr-result]').includesText('LR-SAVED-1');
+    });
 });

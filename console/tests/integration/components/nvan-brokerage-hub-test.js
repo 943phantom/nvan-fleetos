@@ -247,4 +247,33 @@ module('Integration | Component | nvan-brokerage-hub', function (hooks) {
 
         assert.strictEqual(errors.length, 8);
     });
+
+    test('it loads and selects saved brokers, indents, and parcels', async function (assert) {
+        class FetchStub extends Service {
+            get(path) {
+                if (path === 'nvan/brokerage/brokers') {
+                    return Promise.resolve({ data: [{ public_id: 'brk_s1', vendor_name: 'Saved Broker', pan_number: 'ABCDE1234F', tds_section: '194C_1PCT' }] });
+                }
+                if (path === 'nvan/brokerage/indents') {
+                    return Promise.resolve({ data: [{ public_id: 'ind_s1', indent_number: 'IND-SAVED-1', gross_margin_amount: 5000, status: 'OPEN' }] });
+                }
+                if (path === 'nvan/parcels') {
+                    return Promise.resolve({ data: [{ public_id: 'pcl_s1', token_number: 'TKN-SAVED-1', status: 'BOOKED' }] });
+                }
+                return Promise.resolve({ data: [] });
+            }
+        }
+        this.owner.register('service:fetch', FetchStub);
+
+        await render(hbs`<NvanBrokerageHub />`);
+        const toggles = document.querySelectorAll('[data-test-records-toggle-btn]');
+        await click(toggles[0]);
+        await click(toggles[1]);
+        await click(toggles[2]);
+        const selects = document.querySelectorAll('[data-test-records-select-btn]');
+        await click(selects[0]);
+        await click(selects[1]);
+        await click(selects[2]);
+        assert.dom('[data-test-created-broker]').includesText('Saved Broker');
+    });
 });

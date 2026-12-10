@@ -189,6 +189,46 @@ export default class NvanFleetHubComponent extends Component {
         }
     }
 
+    vehicleColumns = [
+        { key: 'public_id', label: 'Vehicle ID' },
+        { key: 'registration_number', label: 'Reg #' },
+        { key: 'vehicle_class', label: 'Class' },
+        { key: 'puc_valid_until', label: 'PUC' },
+        { key: 'insurance_valid_until', label: 'Insurance' },
+    ];
+
+    driverColumns = [
+        { key: 'public_id', label: 'Driver ID' },
+        { key: 'full_name', label: 'Name' },
+        { key: 'phone', label: 'Phone' },
+        { key: 'license_number', label: 'License #' },
+        { key: 'preferred_language', label: 'Lang' },
+    ];
+
+    tripColumns = [
+        { key: 'public_id', label: 'Trip ID' },
+        { key: 'trip_number', label: 'Trip #' },
+        { key: 'origin_hub', label: 'Origin' },
+        { key: 'destination_hub', label: 'Destination' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    @action selectVehicle(row) {
+        this.createdVehicle = row;
+        this.telemetryVehicleId = row.public_id;
+        this.tripVehicleId = row.public_id;
+    }
+
+    @action selectDriver(row) {
+        this.createdDriver = row;
+        this.tripDriverId = row.public_id;
+    }
+
+    @action selectTrip(row) {
+        this.activeTrip = row;
+        this.dispatchTripId = row.public_id;
+    }
+
     @action async auditAndSettleTrip() {
         this.isBusy = true;
         try {

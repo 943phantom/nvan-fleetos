@@ -148,6 +148,36 @@ export default class NvanComplianceHubComponent extends Component {
         }
     }
 
+    lrColumns = [
+        { key: 'lr_number', label: 'LR #' },
+        { key: 'lr_date', label: 'Date' },
+        { key: 'consignor_name', label: 'Consignor' },
+        { key: 'consignee_name', label: 'Consignee' },
+        { key: 'vehicle_registration', label: 'Vehicle' },
+        { key: 'total_freight_amount', label: 'Freight (INR)' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    ewbColumns = [
+        { key: 'ewb_number', label: 'EWB #' },
+        { key: 'vehicle_number', label: 'Vehicle' },
+        { key: 'hsn_code', label: 'HSN' },
+        { key: 'valid_until', label: 'Valid Until' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    @action selectLr(row) {
+        this.createdLr = {
+            data: row,
+            tax_breakdown: {
+                total_freight_amount: row.total_freight_amount,
+                igst_amount: row.igst_amount,
+                cgst_amount: row.cgst_amount,
+                sgst_amount: row.sgst_amount,
+            },
+        };
+    }
+
     @action async createLorryReceipt() {
         this.isBusy = true;
         try {

@@ -14,6 +14,14 @@ export default class NvanPodHubComponent extends Component {
     @tracked createdLink = null;
     @tracked overviewStats = null;
 
+    podColumns = [
+        { key: 'pod_token', label: 'Token' },
+        { key: 'consignee_name', label: 'Consignee' },
+        { key: 'status', label: 'Status' },
+        { key: 'ocr_provider', label: 'OCR' },
+        { key: 'r2_archive_url', label: 'R2 Archive' },
+    ];
+
     async runTask(fn) {
         this.isBusy = true;
         try {

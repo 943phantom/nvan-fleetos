@@ -362,4 +362,12 @@
             {{/if}}
         </div>
     {{/if}}
+
+    <NvanRecordsBrowser
+        @title="Saved EXIM Shipments"
+        @endpoint="nvan/exim/shipments"
+        @exportName="nvan-exim-shipments"
+        @columns={{this.shipmentColumns}}
+        @onSelect={{this.selectShipment}}
+    />
 </div>

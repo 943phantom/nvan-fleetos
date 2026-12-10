@@ -63,5 +63,12 @@
                 Status: <strong>{{this.lastDispatch.delivery_status}}</strong>
             </div>
         {{/if}}
+
+        <NvanRecordsBrowser
+            @title="Saved Notification Dispatches"
+            @endpoint="nvan/notifications"
+            @exportName="nvan-notifications"
+            @columns={{this.dispatchColumns}}
+        />
     </div>
 </div>

@@ -12,6 +12,14 @@ export default class NvanHardeningHubComponent extends Component {
     @tracked backupManifest = null;
     @tracked diagnostics = null;
 
+    auditColumns = [
+        { key: 'action_key', label: 'Action' },
+        { key: 'actor_email', label: 'Actor' },
+        { key: 'entity_type', label: 'Entity' },
+        { key: 'entity_public_id', label: 'ID' },
+        { key: 'recorded_at', label: 'Timestamp' },
+    ];
+
     async runTask(fn) {
         this.isBusy = true;
         try {

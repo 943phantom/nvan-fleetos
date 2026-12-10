@@ -65,6 +65,18 @@ export default class NvanSaasHubComponent extends Component {
         });
     }
 
+    tenantColumns = [
+        { key: 'public_id', label: 'Tenant ID' },
+        { key: 'organization_name', label: 'Organization' },
+        { key: 'subscription_tier', label: 'Tier' },
+        { key: 'custom_domain', label: 'Domain' },
+        { key: 'status', label: 'Status' },
+    ];
+
+    @action selectTenant(row) {
+        this.activeTenant = row;
+    }
+
     @action async assignRbacRole() {
         await this.runTask(async () => {
             const response = await this.fetch.post(`nvan/saas/tenants/${this.activeTenant.public_id}/roles`, {

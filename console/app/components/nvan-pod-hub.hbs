@@ -70,5 +70,12 @@
                 Exceptions: <strong>{{this.overviewStats.exceptions_total}}</strong>
             </div>
         {{/if}}
+
+        <NvanRecordsBrowser
+            @title="Saved e-POD Submissions"
+            @endpoint="nvan/pods"
+            @exportName="nvan-pod-submissions"
+            @columns={{this.podColumns}}
+        />
     </div>
 </div>

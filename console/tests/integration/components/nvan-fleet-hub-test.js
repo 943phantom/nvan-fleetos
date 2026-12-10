@@ -216,4 +216,33 @@ module('Integration | Component | nvan-fleet-hub', function (hooks) {
 
         assert.strictEqual(errors.length, 9);
     });
+
+    test('it loads and selects saved vehicles, drivers, and trips', async function (assert) {
+        class FetchStub extends Service {
+            get(path) {
+                if (path === 'nvan/fleet/vehicles') {
+                    return Promise.resolve({ data: [{ public_id: 'veh_s1', registration_number: 'GJ01SAVED1' }] });
+                }
+                if (path === 'nvan/fleet/drivers') {
+                    return Promise.resolve({ data: [{ public_id: 'drv_s1', full_name: 'Saved Driver' }] });
+                }
+                if (path === 'nvan/fleet/trips') {
+                    return Promise.resolve({ data: [{ public_id: 'trp_s1', trip_number: 'TRP-SAVED-1', mileage_audit_status: 'NORMAL', driver_settlement_balance: 500 }] });
+                }
+                return Promise.resolve({ data: [] });
+            }
+        }
+        this.owner.register('service:fetch', FetchStub);
+
+        await render(hbs`<NvanFleetHub />`);
+        const toggles = document.querySelectorAll('[data-test-records-toggle-btn]');
+        await click(toggles[0]);
+        await click(toggles[1]);
+        await click(toggles[2]);
+        const selects = document.querySelectorAll('[data-test-records-select-btn]');
+        await click(selects[0]);
+        await click(selects[1]);
+        await click(selects[2]);
+        assert.dom('[data-test-created-vehicle]').includesText('GJ01SAVED1');
+    });
 });

@@ -146,4 +146,18 @@ module('Integration | Component | nvan-exim-hub', function (hooks) {
         await click('[data-test-create-exim-btn]');
         assert.strictEqual(errors.length, 1);
     });
+
+    test('it loads and selects saved EXIM shipments', async function (assert) {
+        class FetchStub extends Service {
+            get() {
+                return Promise.resolve({ data: [{ public_id: 'exm_s1', job_number: 'EXIM-SAVED-1', vessel_name: 'MV BHARAT' }] });
+            }
+        }
+        this.owner.register('service:fetch', FetchStub);
+
+        await render(hbs`<NvanEximHub />`);
+        await click('[data-test-records-toggle-btn]');
+        await click('[data-test-records-select-btn]');
+        assert.dom('[data-test-exim-summary]').includesText('EXIM-SAVED-1');
+    });
 });

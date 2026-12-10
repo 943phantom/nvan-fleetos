@@ -208,4 +208,18 @@
             {{/if}}
         </div>
     {{/if}}
+
+    <NvanRecordsBrowser
+        @title="Saved Lorry Receipts (LR / Bilty)"
+        @endpoint="nvan/lorry-receipts"
+        @exportName="nvan-lorry-receipts"
+        @columns={{this.lrColumns}}
+        @onSelect={{this.selectLr}}
+    />
+    <NvanRecordsBrowser
+        @title="Saved e-Way Bills"
+        @endpoint="nvan/eway-bills"
+        @exportName="nvan-eway-bills"
+        @columns={{this.ewbColumns}}
+    />
 </div>

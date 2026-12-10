@@ -400,4 +400,26 @@
             {{/if}}
         </div>
     {{/if}}
+
+    <NvanRecordsBrowser
+        @title="Saved Fleet Vehicles"
+        @endpoint="nvan/fleet/vehicles"
+        @exportName="nvan-fleet-vehicles"
+        @columns={{this.vehicleColumns}}
+        @onSelect={{this.selectVehicle}}
+    />
+    <NvanRecordsBrowser
+        @title="Saved Drivers"
+        @endpoint="nvan/fleet/drivers"
+        @exportName="nvan-fleet-drivers"
+        @columns={{this.driverColumns}}
+        @onSelect={{this.selectDriver}}
+    />
+    <NvanRecordsBrowser
+        @title="Saved Linehaul Trips"
+        @endpoint="nvan/fleet/trips"
+        @exportName="nvan-fleet-trips"
+        @columns={{this.tripColumns}}
+        @onSelect={{this.selectTrip}}
+    />
 </div>

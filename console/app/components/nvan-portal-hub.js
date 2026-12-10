@@ -15,6 +15,14 @@ export default class NvanPortalHubComponent extends Component {
     @tracked recipientEmail = '';
     @tracked lastDispatch = null;
 
+    dispatchColumns = [
+        { key: 'tracking_code', label: 'Code' },
+        { key: 'milestone_event', label: 'Milestone' },
+        { key: 'recipient_name', label: 'Recipient' },
+        { key: 'channel_used', label: 'Channel' },
+        { key: 'delivery_status', label: 'Status' },
+    ];
+
     @action updateField(field, event) {
         this[field] = event.target.value;
     }

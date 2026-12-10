@@ -53,4 +53,11 @@
             </div>
         {{/if}}
     </div>
+
+    <NvanRecordsBrowser
+        @title="Immutable SHA-256 Audit Ledger"
+        @endpoint="nvan/security/audit-logs"
+        @exportName="nvan-audit-logs"
+        @columns={{this.auditColumns}}
+    />
 </div>

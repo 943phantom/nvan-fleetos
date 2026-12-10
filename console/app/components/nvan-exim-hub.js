@@ -152,6 +152,18 @@ export default class NvanEximHubComponent extends Component {
         });
     }
 
+    shipmentColumns = [
+        { key: 'public_id', label: 'Shipment ID' },
+        { key: 'job_number', label: 'Job #' },
+        { key: 'vessel_name', label: 'Vessel' },
+        { key: 'destination_port_code', label: 'Port' },
+        { key: 'milestone_status', label: 'Milestone' },
+    ];
+
+    @action selectShipment(row) {
+        this.activeShipment = row;
+    }
+
     @action async authorizeClientDownload() {
         await this.runTask(async () => {
             const response = await this.fetch.get(`nvan/exim/documents/${this.activeDocument.public_id}/download`);
