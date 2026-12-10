@@ -1,16 +1,16 @@
 import { module, test } from 'qunit';
 import { setupTest } from '@fleetbase/console/tests/helpers';
 
-module('Unit | Route | showcase', function (hooks) {
+module('Unit | Route | console/showcase', function (hooks) {
     setupTest(hooks);
 
-    test('it resolves /nvan/showcase cleanly and removes boot loader', function (assert) {
-        const route = this.owner.lookup('route:showcase');
+    test('it resolves /showcase cleanly and removes boot loader', function (assert) {
+        const route = this.owner.lookup('route:console/showcase');
         assert.ok(route);
         route.afterModel();
 
         const router = this.owner.lookup('service:router');
-        const resolved = router.recognize('/nvan/showcase');
-        assert.strictEqual(resolved?.name, 'showcase');
+        const resolved = router.recognize('/showcase');
+        assert.strictEqual(resolved?.name, 'console.showcase');
     });
 });
