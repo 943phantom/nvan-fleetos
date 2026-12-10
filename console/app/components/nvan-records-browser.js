@@ -10,7 +10,7 @@ export default class NvanRecordsBrowserComponent extends Component {
 
     @tracked rows = [];
     @tracked hasLoaded = false;
-    @tracked isOpen = false;
+    @tracked isOpen;
     @tracked isBusy = false;
     @tracked searchQuery = '';
 
