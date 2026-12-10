@@ -10,7 +10,9 @@ module('Unit | Utility | nvan-export', function () {
 
         assert.strictEqual(escapeCsvCell('plain'), 'plain');
         assert.strictEqual(escapeCsvCell('a, "b"\nc'), '"a, ""b""\nc"');
+        assert.strictEqual(escapeCsvCell('a\rb'), '"a\rb"');
 
+        assert.strictEqual(rowsToCsv(null), '');
         assert.strictEqual(rowsToCsv([]), '');
         assert.strictEqual(
             rowsToCsv(
@@ -23,6 +25,7 @@ module('Unit | Utility | nvan-export', function () {
             'ID,Name\n1,"A, B"'
         );
         assert.strictEqual(rowsToCsv([{ k: 'v' }]), 'k\nv');
+        assert.strictEqual(rowsToCsv([{ k: 'v' }], []), 'k\nv');
     });
 
     test('triggers CSV and JSON downloads via callback and DOM anchor', function (assert) {
@@ -38,7 +41,9 @@ module('Unit | Utility | nvan-export', function () {
         assert.strictEqual(downloads[1].filename, 'test.json');
         assert.true(downloads[1].content.includes('"id": "1"'));
 
-        // Also cover native Blob / URL path cleanly
+        // Also cover native Blob / URL path and default optional arguments cleanly
         assert.true(triggerFileDownload('blob.txt', 'hello', 'text/plain'));
+        assert.true(downloadCsv('default.csv', [{ id: '1' }]));
+        assert.true(downloadJson('default.json', [{ id: '1' }]));
     });
 });

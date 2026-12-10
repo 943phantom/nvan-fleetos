@@ -92,6 +92,6 @@ module('Integration | Component | nvan-saas-hub', function (hooks) {
         await render(hbs`<NvanSaasHub />`);
         await click('[data-test-records-toggle-btn]');
         await click('[data-test-records-select-btn]');
-        assert.dom('[data-test-tenant-summary]').includesText('Saved Logistics');
+        assert.dom('[data-test-saas-tenant-summary]').includesText('Saved Logistics');
     });
 });

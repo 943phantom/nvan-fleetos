@@ -72,9 +72,18 @@ module('Integration | Component | nvan-records-browser', function (hooks) {
         await click('[data-test-records-json-btn]');
         assert.strictEqual(downloads.length, 2);
 
-        // Toggle closed
+        // Toggle closed then open again (already loaded, no re-fetch)
         await click('[data-test-records-toggle-btn]');
         assert.dom('[data-test-records-search]').doesNotExist();
+        await click('[data-test-records-toggle-btn]');
+        assert.dom('[data-test-records-search]').exists();
+
+        // Default @exportName fallback ('nvan-records') on non-empty rows
+        await render(hbs`<NvanRecordsBrowser @title="Default Export" @endpoint="nvan/lorry-receipts" @columns={{this.columns}} @downloader={{this.downloader}} />`);
+        await click('[data-test-records-csv-btn]');
+        await click('[data-test-records-json-btn]');
+        assert.strictEqual(downloads[2].filename, 'nvan-records.csv');
+        assert.strictEqual(downloads[3].filename, 'nvan-records.json');
 
         // Empty auto-load export paths (without @onSelect / @exportName defaults)
         mode = 'empty';
