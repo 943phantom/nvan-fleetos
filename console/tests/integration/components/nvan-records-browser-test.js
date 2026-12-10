@@ -92,10 +92,12 @@ module('Integration | Component | nvan-records-browser', function (hooks) {
         await click('[data-test-records-json-btn]');
         assert.strictEqual(infos.length, 2);
 
-        // Error path
+        // Error path (toggle open while fetch rejects so filteredRows sees undefined this.rows)
         mode = 'error';
+        await render(hbs`<NvanRecordsBrowser @title="Error" @endpoint="nvan/err" @columns={{this.columns}} />`);
+        await click('[data-test-records-toggle-btn]');
         await click('[data-test-records-refresh-btn]');
-        assert.strictEqual(errors.length, 1);
+        assert.strictEqual(errors.length, 2);
 
         // Also cover direct selectRow guard when @onSelect omitted
         assert.strictEqual(successes.length, 4);

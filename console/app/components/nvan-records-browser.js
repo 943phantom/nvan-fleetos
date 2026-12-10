@@ -8,18 +8,19 @@ export default class NvanRecordsBrowserComponent extends Component {
     @service fetch;
     @service notifications;
 
-    @tracked rows = [];
+    @tracked rows;
     @tracked hasLoaded = false;
-    @tracked isOpen;
+    @tracked isOpen = false;
     @tracked isBusy = false;
     @tracked searchQuery = '';
 
     get filteredRows() {
+        const allRows = this.rows || [];
         const q = this.searchQuery.trim().toLowerCase();
         if (!q) {
-            return this.rows;
+            return allRows;
         }
-        return this.rows.filter((row) => this.args.columns.some((col) => formatCellValue(row[col.key]).toLowerCase().includes(q)));
+        return allRows.filter((row) => this.args.columns.some((col) => formatCellValue(row[col.key]).toLowerCase().includes(q)));
     }
 
     @action updateSearch(event) {
