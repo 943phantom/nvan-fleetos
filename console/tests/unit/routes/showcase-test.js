@@ -9,8 +9,7 @@ module('Unit | Route | showcase', function (hooks) {
         assert.ok(route);
         route.afterModel();
 
-        const router = this.owner.lookup('router:main');
-        router.setupRouter();
+        const router = this.owner.lookup('service:router');
         const resolved = router.recognize('/showcase');
         assert.strictEqual(resolved?.name, 'showcase.index');
     });
