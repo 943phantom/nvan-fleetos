@@ -5,19 +5,12 @@ export default class ConsoleVirtualRoute extends Route {
     @service sidebar;
     @service('universe/menu-service') menuService;
     @service universe;
-    @service router;
 
     queryParams = {
         view: {
             refreshModel: true,
         },
     };
-
-    beforeModel(transition) {
-        if (transition?.to?.params?.slug === 'showcase') {
-            return this.router.transitionTo('showcase');
-        }
-    }
 
     model({ slug }, transition) {
         const view = this.universe.getViewFromTransition(transition);
