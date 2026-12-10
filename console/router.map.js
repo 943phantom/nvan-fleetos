@@ -39,6 +39,7 @@ Router.map(function () {
     this.route('console', { path: '/' }, function () {
         this.route('home', { path: '/' });
         this.route('notifications');
+        this.route('showcase');
         this.route('account', function () {
             this.route('virtual', { path: '/:slug' });
             this.route('auth');

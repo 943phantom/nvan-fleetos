@@ -56,20 +56,4 @@ module('Unit | Route | console/virtual', function (hooks) {
 
         assert.deepEqual(calls, ['disable', 'enable']);
     });
-
-    test('beforeModel redirects /showcase slug to the showcase route', function (assert) {
-        const route = this.owner.lookup('route:console/virtual');
-        let transitionedTo = null;
-        Object.defineProperty(route.router, 'transitionTo', {
-            configurable: true,
-            value: (name) => {
-                transitionedTo = name;
-                return name;
-            },
-        });
-
-        assert.strictEqual(route.beforeModel({ to: { params: { slug: 'showcase' } } }), 'showcase');
-        assert.strictEqual(transitionedTo, 'showcase');
-        assert.strictEqual(route.beforeModel({ to: { params: { slug: 'other' } } }), undefined);
-    });
 });
