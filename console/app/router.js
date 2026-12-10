@@ -84,6 +84,6 @@ Router.map(function () {
     });
     this.route('pod', { path: '/pod/:pod_token' });
     this.route('track', { path: '/track/:tracking_code' });
-    this.route('showcase', { path: '/showcase' });
+    this.route('showcase', { path: '/~/showcase' });
     this.route('catch', { path: '/*' });
 });
