@@ -10,6 +10,21 @@ module('Unit | Route | console/virtual', function (hooks) {
         assert.true(route.queryParams.view.refreshModel);
     });
 
+    test('beforeModel redirects showcase slug to console.showcase and ignores others', function (assert) {
+        const route = this.owner.lookup('route:console/virtual');
+        const transitions = [];
+        route.router.transitionTo = (target) => {
+            transitions.push(target);
+            return target;
+        };
+
+        route.beforeModel({ to: { params: { slug: 'other' } } });
+        assert.deepEqual(transitions, []);
+
+        assert.strictEqual(route.beforeModel({ to: { params: { slug: 'showcase' } } }), 'console.showcase');
+        assert.deepEqual(transitions, ['console.showcase']);
+    });
+
     test('model resolves the menu item for the slug and the transition view', function (assert) {
         const route = this.owner.lookup('route:console/virtual');
         const transition = { to: { queryParams: { view: 'settings' } } };

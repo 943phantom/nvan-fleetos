@@ -3,9 +3,9 @@ import { inject as service } from '@ember/service';
 
 export default class ConsoleVirtualRoute extends Route {
     @service sidebar;
+    @service router;
     @service('universe/menu-service') menuService;
     @service universe;
-    @service router;
 
     queryParams = {
         view: {
@@ -14,8 +14,8 @@ export default class ConsoleVirtualRoute extends Route {
     };
 
     beforeModel(transition) {
-        if (transition?.to?.params?.slug === 'showcase') {
-            return this.router.transitionTo('showcase');
+        if (transition.to.params.slug === 'showcase') {
+            return this.router.transitionTo('console.showcase');
         }
     }
 
