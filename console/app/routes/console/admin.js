@@ -5,6 +5,12 @@ export default class ConsoleAdminRoute extends Route {
     @service currentUser;
     @service notifications;
     @service router;
+    @service sidebar;
+
+    activate() {
+        this.sidebar.enable();
+        this.sidebar.show();
+    }
 
     beforeModel() {
         if (!this.currentUser.isAdmin) {

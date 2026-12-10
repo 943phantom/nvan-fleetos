@@ -263,3 +263,17 @@ body[data-theme='dark'] .oauth-provider-google .oauth-provider-logo-google svg {
     width: 14px;
     height: 14px;
 }
+
+@media (width >= 768px) {
+    main.next-view-container > nav.next-sidebar:not(.sidebar-hidden, .sidebar-hide) {
+        margin-right: 0 !important;
+        transform: none !important;
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    main.next-view-container > section.next-view-section {
+        flex: 1 1 0%;
+        min-width: 0;
+    }
+}

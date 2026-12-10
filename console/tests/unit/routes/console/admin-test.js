@@ -47,4 +47,22 @@ module('Unit | Route | console/admin', function (hooks) {
 
         assert.strictEqual(route.beforeModel(), undefined);
     });
+
+    test('activate enables and shows the sidebar', function (assert) {
+        const route = this.owner.lookup('route:console/admin');
+        let enabled = false;
+        let shown = false;
+        route.sidebar = {
+            enable() {
+                enabled = true;
+            },
+            show() {
+                shown = true;
+            },
+        };
+
+        route.activate();
+        assert.true(enabled);
+        assert.true(shown);
+    });
 });
