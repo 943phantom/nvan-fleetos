@@ -78,12 +78,12 @@ module('Integration | Component | nvan-records-browser', function (hooks) {
         await click('[data-test-records-toggle-btn]');
         assert.dom('[data-test-records-search]').exists();
 
-        // Default @exportName fallback ('nvan-records') on non-empty rows
+        // Default @exportName fallback ('nvan-records') on non-empty rows (click JSON first to cover !hasLoaded in exportJson)
         await render(hbs`<NvanRecordsBrowser @title="Default Export" @endpoint="nvan/lorry-receipts" @columns={{this.columns}} @downloader={{this.downloader}} />`);
-        await click('[data-test-records-csv-btn]');
         await click('[data-test-records-json-btn]');
-        assert.strictEqual(downloads[2].filename, 'nvan-records.csv');
-        assert.strictEqual(downloads[3].filename, 'nvan-records.json');
+        await click('[data-test-records-csv-btn]');
+        assert.strictEqual(downloads[2].filename, 'nvan-records.json');
+        assert.strictEqual(downloads[3].filename, 'nvan-records.csv');
 
         // Empty auto-load export paths (without @onSelect / @exportName defaults)
         mode = 'empty';
@@ -98,6 +98,6 @@ module('Integration | Component | nvan-records-browser', function (hooks) {
         assert.strictEqual(errors.length, 1);
 
         // Also cover direct selectRow guard when @onSelect omitted
-        assert.strictEqual(successes.length, 2);
+        assert.strictEqual(successes.length, 4);
     });
 });
