@@ -19,9 +19,7 @@ export default class NvanRecordsBrowserComponent extends Component {
         if (!q) {
             return this.rows;
         }
-        return this.rows.filter((row) =>
-            this.args.columns.some((col) => formatCellValue(row[col.key]).toLowerCase().includes(q))
-        );
+        return this.rows.filter((row) => this.args.columns.some((col) => formatCellValue(row[col.key]).toLowerCase().includes(q)));
     }
 
     @action updateSearch(event) {

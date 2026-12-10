@@ -21,9 +21,7 @@ export function rowsToCsv(rows, columns = null) {
         return '';
     }
 
-    const cols = Array.isArray(columns) && columns.length > 0
-        ? columns
-        : Object.keys(rows[0]).map((key) => ({ key, label: key }));
+    const cols = Array.isArray(columns) && columns.length > 0 ? columns : Object.keys(rows[0]).map((key) => ({ key, label: key }));
 
     const header = cols.map((col) => escapeCsvCell(col.label)).join(',');
     const body = rows.map((row) => cols.map((col) => escapeCsvCell(row[col.key])).join(','));

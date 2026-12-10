@@ -1,12 +1,5 @@
 import { module, test } from 'qunit';
-import {
-    formatCellValue,
-    escapeCsvCell,
-    rowsToCsv,
-    triggerFileDownload,
-    downloadCsv,
-    downloadJson,
-} from '@fleetbase/console/utils/nvan-export';
+import { formatCellValue, escapeCsvCell, rowsToCsv, triggerFileDownload, downloadCsv, downloadJson } from '@fleetbase/console/utils/nvan-export';
 
 module('Unit | Utility | nvan-export', function () {
     test('formats, escapes, and serializes rows to CSV', function (assert) {
@@ -20,7 +13,13 @@ module('Unit | Utility | nvan-export', function () {
 
         assert.strictEqual(rowsToCsv([]), '');
         assert.strictEqual(
-            rowsToCsv([{ id: '1', name: 'A, B' }], [{ key: 'id', label: 'ID' }, { key: 'name', label: 'Name' }]),
+            rowsToCsv(
+                [{ id: '1', name: 'A, B' }],
+                [
+                    { key: 'id', label: 'ID' },
+                    { key: 'name', label: 'Name' },
+                ]
+            ),
             'ID,Name\n1,"A, B"'
         );
         assert.strictEqual(rowsToCsv([{ k: 'v' }]), 'k\nv');
