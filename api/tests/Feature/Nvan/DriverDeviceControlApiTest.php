@@ -54,7 +54,8 @@ class DriverDeviceControlApiTest extends TestCase
         ]);
 
         // 1. Driver logs in on Device 1 and Device 2 without invalidating Device 1
-        $driverUser = new User(['name' => 'Ramesh Patel', 'email' => 'ramesh@nvan.in', 'type' => 'driver']);
+        $driverUser = new User(['name' => 'Ramesh Patel', 'email' => 'ramesh@nvan.in']);
+        $driverUser->setAttribute('type', 'driver');
         $driverUser->setAttribute('uuid', 'usr_drv_1');
         $driverUser->setAttribute('company_uuid', 'comp_fleet_api_1');
         Sanctum::actingAs($driverUser);
