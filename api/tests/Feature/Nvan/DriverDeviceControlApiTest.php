@@ -118,7 +118,9 @@ class DriverDeviceControlApiTest extends TestCase
         $billingUser->setAttribute('company_uuid', 'comp_fleet_api_1');
         TenantRoleAssignment::query()->create([
             'uuid' => 'tra_bill_1',
-            'tenant_id' => 'tnt_1',
+            'public_id' => 'rol_bill_1',
+            'company_uuid' => 'comp_fleet_api_1',
+            'tenant_uuid' => '11111111-1111-1111-1111-111111111111',
             'user_email' => 'billing@nvan.in',
             'user_name' => 'Billing',
             'role_key' => 'BILLING_CLERK',
@@ -129,7 +131,9 @@ class DriverDeviceControlApiTest extends TestCase
         // Authorized FLEET_MANAGER can list, reset PIN, toggle location sharing, and logout Device 2
         TenantRoleAssignment::query()->create([
             'uuid' => 'tra_mgr_1',
-            'tenant_id' => 'tnt_1',
+            'public_id' => 'rol_mgr_1',
+            'company_uuid' => 'comp_fleet_api_1',
+            'tenant_uuid' => '11111111-1111-1111-1111-111111111111',
             'user_email' => 'supervisor@nvan.in',
             'user_name' => 'Fleet Supervisor',
             'role_key' => 'FLEET_MANAGER',
