@@ -207,6 +207,11 @@ class DriverDeviceControlApiTest extends TestCase
         ])->assertStatus(401)->assertJsonPath('error', 'device_logged_out');
 
         // Also cover token_id revocation cleanup
+        if (!\Illuminate\Support\Facades\Schema::hasTable('personal_access_tokens')) {
+            \Illuminate\Support\Facades\Schema::create('personal_access_tokens', function ($table) {
+                $table->id();
+            });
+        }
         $svc = app(\App\Services\Nvan\DriverDeviceControlService::class);
         $svc->registerDeviceSession('drv_multi_1', 'usr_drv_1', 'comp_fleet_api_1', 'uid-token-test', 999999, 'TokenPhone', 'android');
         $revokedTokenSession = $svc->revokeDevice('drv_multi_1', 'uid-token-test', 'usr_staff_1');
