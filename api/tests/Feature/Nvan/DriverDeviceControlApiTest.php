@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature\Nvan;
+
+use App\Models\Nvan\Driver;
+use App\Models\Nvan\TenantRoleAssignment;
+use App\Models\User;
+use Fleetbase\Http\Middleware\EnsureFleetbaseConfigured;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class DriverDeviceControlApiTest extends TestCase
+{
+    private User $staffUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutMiddleware(EnsureFleetbaseConfigured::class);
+
+        Artisan::call('migrate', [
+            '--path' => 'database/migrations',
+            '--force' => true,
+        ]);
+
+        DB::table('nvan_driver_device_sessions')->delete();
+        DB::table('nvan_driver_location_controls')->delete();
+        DB::table('nvan_tenant_role_assignments')->delete();
+        DB::table('nvan_drivers')->delete();
+
+        $this->staffUser = new User([
+            'name' => 'Fleet Supervisor',
+            'email' => 'supervisor@nvan.in',
+            'type' => 'user',
+        ]);
+        $this->staffUser->setAttribute('uuid', 'usr_staff_1');
+        $this->staffUser->setAttribute('company_uuid', 'comp_fleet_api_1');
+    }
+
+    public function test_multi_device_registration_location_pin_office_toggle_and_remote_logout(): void
+    {
+        Driver::query()->create([
+            'uuid' => 'drv_uuid_1',
+            'public_id' => 'drv_multi_1',
+            'company_uuid' => 'comp_fleet_api_1',
+            'name' => 'Ramesh Patel',
+            'phone' => '919876543210',
+            'preferred_language' => 'gu',
+            'driving_license' => 'GJ0120190012345',
+            'safety_score' => 95,
+        ]);
+
+        // 1. Driver logs in on Device 1 and Device 2 without invalidating Device 1
+        $driverUser = new User(['name' => 'Ramesh Patel', 'email' => 'ramesh@nvan.in', 'type' => 'driver']);
+        $driverUser->setAttribute('uuid', 'usr_drv_1');
+        $driverUser->setAttribute('company_uuid', 'comp_fleet_api_1');
+        Sanctum::actingAs($driverUser);
+
+        $d1 = $this->postJson('/v1/nvan/driver/device-register', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-1',
+            'device_name' => 'Pixel 8',
+            'platform' => 'android',
+        ])->assertStatus(200);
+        $this->assertSame('Device 1', $d1->json('data.device_label'));
+        $this->assertTrue($d1->json('data.location_sharing_enabled'));
+
+        $d2 = $this->postJson('/v1/nvan/driver/device-register', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-2',
+            'device_name' => 'Samsung A54',
+            'platform' => 'android',
+        ])->assertStatus(200);
+        $this->assertSame('Device 2', $d2->json('data.device_label'));
+
+        // Device 1 is still active
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-1')
+            ->assertStatus(200)
+            ->assertJsonPath('data.session_active', true);
+
+        $this->getJson('/v1/nvan/driver/device-status')
+            ->assertStatus(422);
+
+        // Both devices post separate coordinates
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-1',
+            'latitude' => 23.0225,
+            'longitude' => 72.5714,
+            'is_online' => true,
+        ])->assertStatus(200);
+
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-3',
+            'latitude' => 22.3072,
+            'longitude' => 73.1812,
+        ])->assertStatus(200);
+
+        // No PIN configured yet -> verify passes with pin_configured=false
+        $this->postJson('/v1/nvan/driver/verify-location-pin', [
+            'driver_id' => 'drv_multi_1',
+            'pin' => '0000',
+        ])->assertStatus(200)->assertJsonPath('pin_configured', false);
+
+        // Driver user cannot access any office/admin controls
+        $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertStatus(403);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/logout-device', ['device_uid' => 'uid-phone-1'])->assertStatus(403);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => '1234'])->assertStatus(403);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => false])->assertStatus(403);
+
+        // Unauthorized role in TenantRoleAssignment is blocked
+        $billingUser = new User(['name' => 'Billing', 'email' => 'billing@nvan.in', 'type' => 'user']);
+        $billingUser->setAttribute('company_uuid', 'comp_fleet_api_1');
+        TenantRoleAssignment::query()->create([
+            'uuid' => 'tra_bill_1',
+            'tenant_id' => 'tnt_1',
+            'user_email' => 'billing@nvan.in',
+            'user_name' => 'Billing',
+            'role_key' => 'BILLING_CLERK',
+        ]);
+        Sanctum::actingAs($billingUser);
+        $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertStatus(403);
+
+        // Authorized FLEET_MANAGER can list, reset PIN, toggle location sharing, and logout Device 2
+        TenantRoleAssignment::query()->create([
+            'uuid' => 'tra_mgr_1',
+            'tenant_id' => 'tnt_1',
+            'user_email' => 'supervisor@nvan.in',
+            'user_name' => 'Fleet Supervisor',
+            'role_key' => 'FLEET_MANAGER',
+        ]);
+        Sanctum::actingAs($this->staffUser);
+
+        $list = $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertStatus(200);
+        $this->assertCount(3, $list->json('data.0.devices'));
+        $this->assertSame('Ramesh Patel — Device 1', $list->json('data.0.devices.0.map_label'));
+
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => 'abc'])
+            ->assertStatus(422);
+
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => '4821'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.pin_configured', true);
+
+        // Disable location sharing from office portal
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => false])
+            ->assertStatus(200)
+            ->assertJsonPath('data.location_sharing_enabled', false);
+
+        // Logout Device 2 remotely (and 404 on unknown device)
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/logout-device', ['device_uid' => 'missing'])
+            ->assertStatus(404);
+
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/logout-device', ['device_uid' => 'uid-phone-2'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.is_active', false);
+
+        // Driver checks PIN & tracking after office changes
+        Sanctum::actingAs($driverUser);
+        $this->postJson('/v1/nvan/driver/verify-location-pin', [
+            'driver_id' => 'drv_multi_1',
+            'pin' => '9999',
+        ])->assertStatus(422)->assertJsonPath('verified', false);
+
+        $this->postJson('/v1/nvan/driver/verify-location-pin', [
+            'driver_id' => 'drv_multi_1',
+            'pin' => '4821',
+        ])->assertStatus(200)->assertJsonPath('verified', true);
+
+        // Location tracking blocked while office disabled it
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-1',
+            'latitude' => 23.03,
+            'longitude' => 72.58,
+        ])->assertStatus(403)->assertJsonPath('error', 'location_sharing_disabled');
+
+        // Device 2 returns 401 device_logged_out, Device 1 stays active
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-2')
+            ->assertStatus(401)
+            ->assertJsonPath('error', 'device_logged_out');
+
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-1')
+            ->assertStatus(200)
+            ->assertJsonPath('data.session_active', true);
+
+        // Re-enable location sharing and verify revoked Device 2 still gets 401 on track
+        Sanctum::actingAs($this->staffUser);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => true])
+            ->assertStatus(200);
+
+        Sanctum::actingAs($driverUser);
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-2',
+            'latitude' => 23.03,
+            'longitude' => 72.58,
+        ])->assertStatus(401)->assertJsonPath('error', 'device_logged_out');
+
+        // Also cover token_id revocation cleanup
+        $svc = app(\App\Services\Nvan\DriverDeviceControlService::class);
+        $svc->registerDeviceSession('drv_multi_1', 'usr_drv_1', 'comp_fleet_api_1', 'uid-token-test', 999999, 'TokenPhone', 'android');
+        $revokedTokenSession = $svc->revokeDevice('drv_multi_1', 'uid-token-test', 'usr_staff_1');
+        $this->assertFalse($revokedTokenSession->is_active);
+    }
+}

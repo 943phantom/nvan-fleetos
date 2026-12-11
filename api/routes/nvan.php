@@ -3,6 +3,7 @@
 use App\Http\Controllers\Nvan\BrokerageAndParcelController;
 use App\Http\Controllers\Nvan\ComplianceController;
 use App\Http\Controllers\Nvan\CustomerPortalController;
+use App\Http\Controllers\Nvan\DriverDeviceController;
 use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\FleetOpsController;
@@ -46,6 +47,10 @@ Route::prefix('int/v1/nvan')
         Route::get('/fleet/drivers', [FleetOpsController::class, 'listDrivers']);
         Route::post('/fleet/drivers', [FleetOpsController::class, 'createDriver']);
         Route::post('/fleet/drivers/{id}/dispatch-message', [FleetOpsController::class, 'dispatchDriverMessage']);
+        Route::get('/fleet/driver-controls', [DriverDeviceController::class, 'index']);
+        Route::post('/fleet/driver-controls/{driverUuid}/logout-device', [DriverDeviceController::class, 'logoutDevice']);
+        Route::post('/fleet/driver-controls/{driverUuid}/reset-pin', [DriverDeviceController::class, 'resetPin']);
+        Route::post('/fleet/driver-controls/{driverUuid}/location-sharing', [DriverDeviceController::class, 'toggleLocationSharing']);
 
         // 3.3 Real-Time Telematics Pings & Indian Industrial Hub Geofences
         Route::get('/fleet/geofences', [FleetOpsController::class, 'listGeofences']);
@@ -140,4 +145,14 @@ Route::prefix('int/v1/nvan/pod')
     ->group(function () {
         Route::get('/{token}', [PodController::class, 'showPublicPod']);
         Route::post('/{token}/submit', [PodController::class, 'submitPublicPod']);
+    });
+
+// Multi-device driver sessions, Location PIN & office remote controls
+Route::prefix('v1/nvan/driver')
+    ->middleware(['api', 'auth:sanctum'])
+    ->group(function () {
+        Route::post('/device-register', [DriverDeviceController::class, 'registerDevice']);
+        Route::get('/device-status', [DriverDeviceController::class, 'deviceStatus']);
+        Route::post('/verify-location-pin', [DriverDeviceController::class, 'verifyPin']);
+        Route::post('/device-track', [DriverDeviceController::class, 'trackDevice']);
     });
