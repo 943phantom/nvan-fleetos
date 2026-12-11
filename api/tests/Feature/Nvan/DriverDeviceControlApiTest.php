@@ -46,10 +46,10 @@ class DriverDeviceControlApiTest extends TestCase
             'uuid' => 'drv_uuid_1',
             'public_id' => 'drv_multi_1',
             'company_uuid' => 'comp_fleet_api_1',
-            'name' => 'Ramesh Patel',
+            'full_name' => 'Ramesh Patel',
             'phone' => '919876543210',
             'preferred_language' => 'gu',
-            'driving_license' => 'GJ0120190012345',
+            'license_number' => 'GJ0120190012345',
             'safety_score' => 95,
         ]);
 

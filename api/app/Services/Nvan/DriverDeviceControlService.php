@@ -223,7 +223,7 @@ class DriverDeviceControlService
         foreach ($nvanQuery->get() as $d) {
             $driversById[$d->public_id] = [
                 'driver_uuid' => $d->public_id,
-                'name' => $d->name,
+                'name' => $d->full_name ?? $d->public_id,
                 'phone' => $d->phone,
             ];
         }

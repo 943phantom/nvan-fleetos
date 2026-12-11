@@ -48,6 +48,16 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                                     longitude: null,
                                     is_active: false,
                                 },
+                                {
+                                    device_uid: 'dev_3',
+                                    device_label: 'Device 3',
+                                    map_label: null,
+                                    device_name: 'Web',
+                                    platform: '',
+                                    latitude: 22.3,
+                                    longitude: 73.1,
+                                    is_active: true,
+                                },
                             ],
                         },
                         {
@@ -55,7 +65,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                             name: 'Suresh',
                             location_sharing_enabled: false,
                             pin_configured: false,
-                            devices: [],
+                            devices: null,
                         },
                     ],
                 });
