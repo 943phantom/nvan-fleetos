@@ -44,6 +44,11 @@ services:
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
       MAIL_MAILER: ${MAIL_MAILER:-ses}
+      MAIL_HOST: ${MAIL_HOST:-smtp.mailgun.org}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
       RESEND_KEY: ${RESEND_KEY:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@fleetos.9er.me}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-NVAN FleetOS}
@@ -62,6 +67,11 @@ services:
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
       MAIL_MAILER: ${MAIL_MAILER:-ses}
+      MAIL_HOST: ${MAIL_HOST:-smtp.mailgun.org}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
       RESEND_KEY: ${RESEND_KEY:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@fleetos.9er.me}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-NVAN FleetOS}
@@ -93,6 +103,11 @@ services:
       R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
       MAIL_MAILER: ${MAIL_MAILER:-ses}
+      MAIL_HOST: ${MAIL_HOST:-smtp.mailgun.org}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
       RESEND_KEY: ${RESEND_KEY:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@fleetos.9er.me}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-NVAN FleetOS}
