@@ -7,6 +7,7 @@ use App\Http\Controllers\Nvan\DriverDeviceController;
 use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\FleetOpsController;
+use App\Http\Controllers\Nvan\PartnerTrackingController;
 use App\Http\Controllers\Nvan\PodController;
 use App\Http\Controllers\Nvan\SaasController;
 use Illuminate\Support\Facades\Route;
@@ -128,6 +129,11 @@ Route::prefix('int/v1/nvan')
         Route::post('/security/audit-logs/verify', [EnterpriseHardeningController::class, 'verifyAuditChain']);
         Route::post('/system/backup-manifest', [EnterpriseHardeningController::class, 'backupManifest']);
         Route::get('/system/diagnostics', [EnterpriseHardeningController::class, 'diagnostics']);
+
+        // Scoped Partner / Vehicle GPS Tracking Tokens (Portable GPS Mode)
+        Route::get('/partner-tokens', [PartnerTrackingController::class, 'index']);
+        Route::post('/partner-tokens', [PartnerTrackingController::class, 'store']);
+        Route::post('/partner-tokens/{id}/revoke', [PartnerTrackingController::class, 'revoke']);
     });
 
 // 8.1, 8.3 & 9.2 Public Customer Tracking Portal, Case Studies & Showcase ROI Calculator
@@ -155,4 +161,13 @@ Route::prefix('v1/nvan/driver')
         Route::get('/device-status', [DriverDeviceController::class, 'deviceStatus']);
         Route::post('/verify-location-pin', [DriverDeviceController::class, 'verifyPin']);
         Route::post('/device-track', [DriverDeviceController::class, 'trackDevice']);
+    });
+
+// Scoped Partner / Vehicle GPS Tracking Feed & Embeddable Map (token-authenticated)
+Route::prefix('v1/partner-track')
+    ->middleware(['api', 'throttle:60,1'])
+    ->group(function () {
+        Route::get('/vehicles', [PartnerTrackingController::class, 'vehicles']);
+        Route::get('/vehicles/{vehicleId}', [PartnerTrackingController::class, 'showVehicle']);
+        Route::get('/embed', [PartnerTrackingController::class, 'embed']);
     });
