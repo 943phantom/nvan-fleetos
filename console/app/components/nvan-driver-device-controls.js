@@ -79,7 +79,10 @@ export default class NvanDriverDeviceControlsComponent extends Component {
                 label,
                 partner_name: this.partnerName.trim() || null,
                 scope_type: this.tokenScope,
-                vehicle_ids: targetId.split(',').map((s) => s.trim()).filter(Boolean),
+                vehicle_ids: targetId
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
             };
             if (this.tokenExpiresAt.trim()) {
                 payload.expires_at = this.tokenExpiresAt.trim();
