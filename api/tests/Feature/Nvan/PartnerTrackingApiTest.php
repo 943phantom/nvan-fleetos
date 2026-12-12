@@ -7,6 +7,7 @@ use App\Models\Nvan\FleetVehicle;
 use App\Models\Nvan\PartnerTrackingToken;
 use App\Models\Nvan\TelemetryPing;
 use Carbon\CarbonImmutable;
+use Fleetbase\Http\Middleware\EnsureFleetbaseConfigured;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Cache;
@@ -27,6 +28,7 @@ class PartnerTrackingApiTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutMiddleware(EnsureFleetbaseConfigured::class);
         Cache::flush();
         $this->ensureTables();
         $this->companyUuid = (string) Str::uuid();
