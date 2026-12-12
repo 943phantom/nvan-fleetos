@@ -52,6 +52,7 @@ Route::prefix('int/v1/nvan')
         Route::post('/fleet/driver-controls/{driverUuid}/logout-device', [DriverDeviceController::class, 'logoutDevice']);
         Route::post('/fleet/driver-controls/{driverUuid}/reset-pin', [DriverDeviceController::class, 'resetPin']);
         Route::post('/fleet/driver-controls/{driverUuid}/location-sharing', [DriverDeviceController::class, 'toggleLocationSharing']);
+        Route::post('/fleet/driver-controls/{driverUuid}/device-location-sharing', [DriverDeviceController::class, 'toggleDeviceLocationSharing']);
 
         // 3.3 Real-Time Telematics Pings & Indian Industrial Hub Geofences
         Route::get('/fleet/geofences', [FleetOpsController::class, 'listGeofences']);

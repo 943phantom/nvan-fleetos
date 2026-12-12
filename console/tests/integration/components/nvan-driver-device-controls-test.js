@@ -63,6 +63,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                                     platform: 'android',
                                     latitude: 23.0225,
                                     longitude: 72.5714,
+                                    location_sharing_enabled: true,
                                     is_active: true,
                                 },
                                 {
@@ -82,6 +83,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                                     platform: '',
                                     latitude: 22.3,
                                     longitude: 73.1,
+                                    location_sharing_enabled: false,
                                     is_active: true,
                                 },
                             ],
@@ -200,9 +202,11 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
         await click('[data-test-force-enable-location-btn="drv_2"]');
+        await click('[data-test-enable-device-location-btn="dev_3"]');
+        await click('[data-test-disable-device-location-btn="dev_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 8);
+        assert.strictEqual(posts.length, 10);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
@@ -214,13 +218,14 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-reset-pin-btn="drv_1"]');
         await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
+        await click('[data-test-disable-device-location-btn="dev_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
         await click('[data-test-create-partner-token-btn]');
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 7);
+        assert.strictEqual(errors.length, 8);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');

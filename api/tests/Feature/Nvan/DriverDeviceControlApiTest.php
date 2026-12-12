@@ -117,6 +117,7 @@ class DriverDeviceControlApiTest extends TestCase
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/logout-device', ['device_uid' => 'uid-phone-1'])->assertStatus(403);
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => '1234'])->assertStatus(403);
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => false])->assertStatus(403);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/device-location-sharing', ['device_uid' => 'uid-phone-1', 'enabled' => false])->assertStatus(403);
 
         // Unauthorized role in TenantRoleAssignment is blocked
         $billingUser = new User(['name' => 'Billing', 'email' => 'billing@nvan.in', 'type' => 'user']);
@@ -199,6 +200,14 @@ class DriverDeviceControlApiTest extends TestCase
             'pin' => '4821',
         ])->assertStatus(200)->assertJsonPath('verified', true);
 
+        // Location tracking blocked for an unregistered device while driver-level sharing is disabled
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-new',
+            'latitude' => 23.03,
+            'longitude' => 72.58,
+        ])->assertStatus(403)->assertJsonPath('error', 'location_sharing_disabled');
+
         // Location tracking blocked while office disabled it
         $this->postJson('/v1/nvan/driver/device-track', [
             'driver_id' => 'drv_multi_1',
@@ -219,7 +228,35 @@ class DriverDeviceControlApiTest extends TestCase
         // Re-enable location sharing via driver self-enable (zero PIN/friction)
         $this->postJson('/v1/nvan/driver/enable-location', [
             'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-1',
         ])->assertStatus(200)->assertJsonPath('data.location_sharing_enabled', true);
+
+        // Per-device disable affects ONLY Device 3 while Device 1 keeps sharing
+        Sanctum::actingAs($this->staffUser);
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/device-location-sharing', [
+            'device_uid' => 'missing-device',
+            'enabled' => false,
+        ])->assertStatus(404);
+
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/device-location-sharing', [
+            'device_uid' => 'uid-phone-3',
+            'enabled' => false,
+        ])->assertStatus(200)->assertJsonPath('data.location_sharing_enabled', false);
+
+        Sanctum::actingAs($driverUser);
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-3')
+            ->assertStatus(200)
+            ->assertJsonPath('data.location_sharing_enabled', false);
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-1')
+            ->assertStatus(200)
+            ->assertJsonPath('data.location_sharing_enabled', true);
+
+        $this->postJson('/v1/nvan/driver/device-track', [
+            'driver_id' => 'drv_multi_1',
+            'device_uid' => 'uid-phone-3',
+            'latitude' => 22.31,
+            'longitude' => 73.19,
+        ])->assertStatus(403)->assertJsonPath('error', 'location_sharing_disabled');
 
         // Office master re-enable still works and updates location_control_updated_at
         Sanctum::actingAs($this->staffUser);

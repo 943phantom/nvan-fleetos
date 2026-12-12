@@ -50,6 +50,7 @@ class DriverDeviceControlService
             'platform' => $platform ?? $session->platform,
             'is_active' => true,
             'is_online' => true,
+            'location_sharing_enabled' => $session->exists ? (bool) $session->location_sharing_enabled : true,
             'revoked_at' => null,
             'revoked_by' => null,
             'last_seen_at' => now(),
@@ -117,14 +118,20 @@ class DriverDeviceControlService
         $control = $this->getOrCreateControl($driverUuid);
         $revoked = $session !== null && (!$session->is_active || $session->revoked_at !== null);
 
+        $effectiveEnabled = $session !== null
+            ? (bool) $session->location_sharing_enabled
+            : (bool) $control->location_sharing_enabled;
+        $controlUpdatedAt = $session?->location_control_updated_at?->toIso8601String()
+            ?? $control->updated_at?->toIso8601String();
+
         return [
             'session_active' => $session !== null && !$revoked,
             'revoked' => $revoked,
             'device_uid' => $deviceUid,
             'device_number' => $session?->device_number,
             'device_label' => $session?->device_label,
-            'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
-            'location_control_updated_at' => $control->updated_at?->toIso8601String(),
+            'location_sharing_enabled' => $effectiveEnabled,
+            'location_control_updated_at' => $controlUpdatedAt,
             'pin_required' => true,
         ];
     }
@@ -132,9 +139,6 @@ class DriverDeviceControlService
     public function recordDeviceLocation(string $driverUuid, string $deviceUid, array $coords): array
     {
         $control = $this->getOrCreateControl($driverUuid);
-        if (!$control->location_sharing_enabled) {
-            return ['allowed' => false, 'reason' => 'location_sharing_disabled'];
-        }
 
         $session = DriverDeviceSession::query()
             ->where('driver_uuid', $driverUuid)
@@ -142,6 +146,9 @@ class DriverDeviceControlService
             ->first();
 
         if ($session === null) {
+            if (!$control->location_sharing_enabled) {
+                return ['allowed' => false, 'reason' => 'location_sharing_disabled'];
+            }
             $session = $this->registerDeviceSession(
                 $driverUuid,
                 $coords['user_uuid'] ?? null,
@@ -153,6 +160,8 @@ class DriverDeviceControlService
             );
         } elseif (!$session->is_active || $session->revoked_at !== null) {
             return ['allowed' => false, 'reason' => 'device_logged_out'];
+        } elseif (!$session->location_sharing_enabled) {
+            return ['allowed' => false, 'reason' => 'location_sharing_disabled'];
         }
 
         $session->fill([
@@ -245,14 +254,54 @@ class DriverDeviceControlService
         DriverDeviceSession::query()
             ->where('driver_uuid', $driverUuid)
             ->where('is_active', true)
-            ->update(['is_online' => $enabled]);
+            ->update([
+                'is_online' => $enabled,
+                'location_sharing_enabled' => $enabled,
+                'location_control_updated_at' => now(),
+            ]);
 
         return $control->fresh();
     }
 
-    public function enableLocationSharingByDriver(string $driverUuid): DriverLocationControl
+    public function setDeviceLocationSharingEnabled(
+        string $driverUuid,
+        string $deviceUid,
+        bool $enabled
+    ): ?DriverDeviceSession {
+        $session = DriverDeviceSession::query()
+            ->where('driver_uuid', $driverUuid)
+            ->where('device_uid', $deviceUid)
+            ->first();
+
+        if ($session === null) {
+            return null;
+        }
+
+        $session->fill([
+            'location_sharing_enabled' => $enabled,
+            'is_online' => $enabled,
+            'location_control_updated_at' => now(),
+        ]);
+        $session->save();
+
+        return $session->fresh();
+    }
+
+    public function enableLocationSharingByDriver(string $driverUuid, ?string $deviceUid = null): DriverLocationControl
     {
-        return $this->setLocationSharingEnabled($driverUuid, true, 'driver_self_enable');
+        if ($deviceUid !== null && $deviceUid !== '') {
+            $this->setDeviceLocationSharingEnabled($driverUuid, $deviceUid, true);
+        }
+
+        $control = $this->getOrCreateControl($driverUuid);
+        $control->fill([
+            'location_sharing_enabled' => true,
+            'updated_by' => 'driver_self_enable',
+        ]);
+        $control->save();
+        $control->touch();
+
+        return $control->fresh();
     }
 
     public function listDriverControls(?string $companyUuid = null): array
@@ -360,6 +409,8 @@ class DriverDeviceControlService
                     'speed' => $s->speed,
                     'heading' => $s->heading,
                     'is_online' => $s->is_online,
+                    'location_sharing_enabled' => (bool) $s->location_sharing_enabled,
+                    'location_control_updated_at' => $s->location_control_updated_at?->toIso8601String(),
                     'is_active' => $s->is_active,
                     'revoked_at' => $s->revoked_at?->toIso8601String(),
                     'last_seen_at' => $s->last_seen_at?->toIso8601String(),

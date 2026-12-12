@@ -151,11 +151,32 @@
                                     <span class="ml-2 text-zinc-400">GPS: {{dev.latitude}}, {{dev.longitude}}</span>
                                 {{/if}}
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class={{if dev.location_sharing_enabled "text-emerald-400" "text-rose-400"}}>
+                                    {{if dev.location_sharing_enabled "Location: ON" "Location: OFF"}}
+                                </span>
                                 <span class={{if dev.is_active "text-emerald-400" "text-zinc-500"}}>
                                     {{if dev.is_active "Active" "Logged Out"}}
                                 </span>
                                 {{#if dev.is_active}}
+                                    <button
+                                        type="button"
+                                        data-test-enable-device-location-btn={{dev.device_uid}}
+                                        disabled={{this.isBusy}}
+                                        class="min-h-12 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                                        {{on "click" (fn this.setDeviceLocationSharing driver.driver_uuid dev.device_uid dev.device_label true)}}
+                                    >
+                                        Enable Location
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-test-disable-device-location-btn={{dev.device_uid}}
+                                        disabled={{this.isBusy}}
+                                        class="min-h-12 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                                        {{on "click" (fn this.setDeviceLocationSharing driver.driver_uuid dev.device_uid dev.device_label false)}}
+                                    >
+                                        Disable Location
+                                    </button>
                                     <button
                                         type="button"
                                         data-test-logout-device-btn={{dev.device_uid}}

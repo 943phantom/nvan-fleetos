@@ -105,7 +105,11 @@ class DriverDeviceController extends Controller
     {
         $user = $request->user();
         $driverUuid = (string) ($request->input('driver_id') ?? $user?->driver?->public_id ?? $user?->uuid ?? $user?->id);
-        $control = $this->service->enableLocationSharingByDriver($driverUuid);
+        $deviceUid = $request->input('device_uid');
+        $control = $this->service->enableLocationSharingByDriver(
+            $driverUuid,
+            is_string($deviceUid) ? $deviceUid : null
+        );
 
         return response()->json([
             'data' => [
@@ -241,6 +245,38 @@ class DriverDeviceController extends Controller
                 'driver_uuid' => $control->driver_uuid,
                 'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
                 'pin_configured' => !empty($control->pin_hash),
+            ],
+        ]);
+    }
+
+    public function toggleDeviceLocationSharing(string $driverUuid, Request $request): JsonResponse
+    {
+        if ($denied = $this->authorizeFleetStaff($request)) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'device_uid' => 'required|string|max:128',
+            'enabled' => 'required|boolean',
+        ]);
+
+        $session = $this->service->setDeviceLocationSharingEnabled(
+            $driverUuid,
+            $validated['device_uid'],
+            (bool) $validated['enabled']
+        );
+
+        if ($session === null) {
+            return response()->json(['error' => 'Device session not found.'], 404);
+        }
+
+        return response()->json([
+            'data' => [
+                'driver_uuid' => $session->driver_uuid,
+                'device_uid' => $session->device_uid,
+                'device_label' => $session->device_label,
+                'location_sharing_enabled' => (bool) $session->location_sharing_enabled,
+                'location_control_updated_at' => $session->location_control_updated_at?->toIso8601String(),
             ],
         ]);
     }
