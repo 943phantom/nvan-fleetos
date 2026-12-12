@@ -14,6 +14,7 @@ class DriverLocationControl extends Model
         'company_uuid',
         'location_sharing_enabled',
         'pin_hash',
+        'pin_encrypted',
         'pin_set_at',
         'pin_reset_by',
         'updated_by',
@@ -21,6 +22,7 @@ class DriverLocationControl extends Model
 
     protected $hidden = [
         'pin_hash',
+        'pin_encrypted',
     ];
 
     protected $casts = [

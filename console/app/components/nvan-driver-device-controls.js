@@ -52,9 +52,24 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         const pin = (this.pinInputs[driverUuid] || '').trim();
         this.isBusy = true;
         try {
-            await this.fetch.post(`nvan/fleet/driver-controls/${driverUuid}/reset-pin`, { pin });
-            this.notifications.success(`Location-sharing PIN updated for ${driverUuid}.`);
+            const response = await this.fetch.post(`nvan/fleet/driver-controls/${driverUuid}/reset-pin`, { pin });
+            const code = response?.data?.location_off_code;
+            this.notifications.success(code ? `Location-Off Code updated to ${code} for ${driverUuid}.` : `Location-Off Code updated for ${driverUuid}.`);
             this.pinInputs = { ...this.pinInputs, [driverUuid]: '' };
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async generateCode(driverUuid) {
+        this.isBusy = true;
+        try {
+            const response = await this.fetch.post(`nvan/fleet/driver-controls/${driverUuid}/reset-pin`, {});
+            const code = response?.data?.location_off_code;
+            this.notifications.success(code ? `New Location-Off Code generated: ${code}` : `New Location-Off Code generated for ${driverUuid}.`);
             await this.loadControls();
         } catch (error) {
             this.notifications.serverError(error);

@@ -68,6 +68,9 @@ class DriverDeviceControlApiTest extends TestCase
         ])->assertStatus(200);
         $this->assertSame('Device 1', $d1->json('data.device_label'));
         $this->assertTrue($d1->json('data.location_sharing_enabled'));
+        $this->assertTrue($d1->json('data.pin_required'));
+        $this->assertArrayNotHasKey('location_off_code', $d1->json('data'));
+        $this->assertArrayNotHasKey('pin_encrypted', $d1->json('data'));
 
         $d2 = $this->postJson('/v1/nvan/driver/device-register', [
             'driver_id' => 'drv_multi_1',
@@ -101,11 +104,11 @@ class DriverDeviceControlApiTest extends TestCase
             'longitude' => 73.1812,
         ])->assertStatus(200);
 
-        // No PIN configured yet -> verify passes with pin_configured=false
+        // PIN is always auto-generated and required — wrong code must fail
         $this->postJson('/v1/nvan/driver/verify-location-pin', [
             'driver_id' => 'drv_multi_1',
             'pin' => '0000',
-        ])->assertStatus(200)->assertJsonPath('pin_configured', false);
+        ])->assertStatus(422)->assertJsonPath('verified', false);
 
         // Driver user cannot access any office/admin controls
         $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertStatus(403);
@@ -143,13 +146,31 @@ class DriverDeviceControlApiTest extends TestCase
         $list = $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertStatus(200);
         $this->assertCount(3, $list->json('data.0.devices'));
         $this->assertSame('Ramesh Patel — Device 1', $list->json('data.0.devices.0.map_label'));
+        $autoCode = $list->json('data.0.location_off_code');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $autoCode);
+
+        // Driver can verify the auto-generated code visible only to office staff
+        Sanctum::actingAs($driverUser);
+        $this->postJson('/v1/nvan/driver/verify-location-pin', [
+            'driver_id' => 'drv_multi_1',
+            'pin' => $autoCode,
+        ])->assertStatus(200)->assertJsonPath('verified', true);
+
+        Sanctum::actingAs($this->staffUser);
 
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => 'abc'])
             ->assertStatus(422);
 
-        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => '4821'])
+        // Auto-regenerate random code when pin is omitted
+        $regen = $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', [])
             ->assertStatus(200)
             ->assertJsonPath('data.pin_configured', true);
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $regen->json('data.location_off_code'));
+
+        $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/reset-pin', ['pin' => '4821'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.pin_configured', true)
+            ->assertJsonPath('data.location_off_code', '4821');
 
         // Disable location sharing from office portal
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => false])

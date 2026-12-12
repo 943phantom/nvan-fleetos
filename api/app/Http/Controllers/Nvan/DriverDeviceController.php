@@ -175,13 +175,16 @@ class DriverDeviceController extends Controller
         }
 
         $validated = $request->validate([
-            'pin' => 'required|string|max:12',
+            'pin' => 'nullable|string|max:12',
         ]);
+
+        $rawPin = trim((string) ($validated['pin'] ?? ''));
+        $pinToSet = $rawPin !== '' ? $rawPin : $this->service->generateLocationOffCode();
 
         try {
             $control = $this->service->setLocationPin(
                 $driverUuid,
-                $validated['pin'],
+                $pinToSet,
                 $request->user()?->email ?? $request->user()?->uuid ?? 'office_staff',
                 $this->resolveCompanyUuid($request)
             );
@@ -193,6 +196,7 @@ class DriverDeviceController extends Controller
             'data' => [
                 'driver_uuid' => $control->driver_uuid,
                 'pin_configured' => true,
+                'location_off_code' => $this->service->getReadableLocationOffCode($control),
                 'pin_set_at' => $control->pin_set_at?->toIso8601String(),
                 'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
             ],

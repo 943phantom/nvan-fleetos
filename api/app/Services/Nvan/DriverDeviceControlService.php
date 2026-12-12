@@ -5,6 +5,7 @@ namespace App\Services\Nvan;
 use App\Models\Nvan\Driver as NvanDriver;
 use App\Models\Nvan\DriverDeviceSession;
 use App\Models\Nvan\DriverLocationControl;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -65,7 +66,7 @@ class DriverDeviceControlService
         ?string $userUuid = null,
         ?string $companyUuid = null
     ): DriverLocationControl {
-        return DriverLocationControl::query()->firstOrCreate(
+        $control = DriverLocationControl::query()->firstOrCreate(
             ['driver_uuid' => $driverUuid],
             [
                 'user_uuid' => $userUuid,
@@ -73,6 +74,37 @@ class DriverDeviceControlService
                 'location_sharing_enabled' => true,
             ]
         );
+
+        return $this->ensurePinExists($control);
+    }
+
+    public function generateLocationOffCode(): string
+    {
+        return str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    private function ensurePinExists(DriverLocationControl $control): DriverLocationControl
+    {
+        if (!empty($control->pin_hash) && !empty($control->pin_encrypted)) {
+            return $control;
+        }
+
+        $code = $this->generateLocationOffCode();
+        $control->fill([
+            'pin_hash' => Hash::make($code),
+            'pin_encrypted' => Crypt::encryptString($code),
+            'pin_set_at' => now(),
+        ]);
+        $control->save();
+
+        return $control->fresh();
+    }
+
+    public function getReadableLocationOffCode(DriverLocationControl $control): string
+    {
+        $control = $this->ensurePinExists($control);
+
+        return Crypt::decryptString($control->pin_encrypted);
     }
 
     public function getDeviceStatus(string $driverUuid, string $deviceUid): array
@@ -92,7 +124,7 @@ class DriverDeviceControlService
             'device_number' => $session?->device_number,
             'device_label' => $session?->device_label,
             'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
-            'pin_required' => !empty($control->pin_hash),
+            'pin_required' => true,
         ];
     }
 
@@ -175,6 +207,7 @@ class DriverDeviceControlService
         $control = $this->getOrCreateControl($driverUuid, null, $companyUuid);
         $control->fill([
             'pin_hash' => Hash::make($trimmed),
+            'pin_encrypted' => Crypt::encryptString($trimmed),
             'pin_set_at' => now(),
             'pin_reset_by' => $resetBy,
         ]);
@@ -186,9 +219,6 @@ class DriverDeviceControlService
     public function verifyLocationPin(string $driverUuid, string $pin): array
     {
         $control = $this->getOrCreateControl($driverUuid);
-        if (empty($control->pin_hash)) {
-            return ['verified' => true, 'pin_configured' => false];
-        }
 
         return [
             'verified' => Hash::check(trim($pin), $control->pin_hash),
@@ -242,7 +272,8 @@ class DriverDeviceControlService
         $result = [];
         foreach ($allIds as $driverId) {
             $meta = $driversById[$driverId] ?? ['driver_uuid' => $driverId, 'name' => $driverId, 'phone' => null];
-            $control = $controls->get($driverId);
+            $control = $controls->get($driverId) ?? $this->getOrCreateControl($driverId, null, $companyUuid);
+            $control = $this->ensurePinExists($control);
             $driverSessions = ($sessions->get($driverId) ?? collect())->map(function (DriverDeviceSession $s) use ($meta) {
                 return [
                     'uuid' => $s->uuid,
@@ -267,9 +298,10 @@ class DriverDeviceControlService
                 'driver_uuid' => $driverId,
                 'name' => $meta['name'],
                 'phone' => $meta['phone'],
-                'location_sharing_enabled' => $control ? (bool) $control->location_sharing_enabled : true,
-                'pin_configured' => $control ? !empty($control->pin_hash) : false,
-                'pin_set_at' => $control?->pin_set_at?->toIso8601String(),
+                'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
+                'pin_configured' => true,
+                'location_off_code' => $this->getReadableLocationOffCode($control),
+                'pin_set_at' => $control->pin_set_at?->toIso8601String(),
                 'devices' => $driverSessions,
             ];
         }

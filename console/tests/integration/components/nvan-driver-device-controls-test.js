@@ -28,6 +28,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                             name: 'Ramesh Patel',
                             location_sharing_enabled: true,
                             pin_configured: true,
+                            location_off_code: '654321',
                             devices: [
                                 {
                                     device_uid: 'dev_1',
@@ -64,7 +65,8 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                             driver_uuid: 'drv_2',
                             name: 'Suresh',
                             location_sharing_enabled: false,
-                            pin_configured: false,
+                            pin_configured: true,
+                            location_off_code: '112233',
                             devices: null,
                         },
                     ],
@@ -75,7 +77,10 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                 if (mode === 'post-error') {
                     return Promise.reject(new Error('post failed'));
                 }
-                return Promise.resolve({ data: {} });
+                if (mode === 'post-no-code') {
+                    return Promise.resolve({ data: {} });
+                }
+                return Promise.resolve({ data: { location_off_code: '482190' } });
             }
         }
         class NotificationsStub extends Service {
@@ -96,25 +101,34 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-load-device-controls-btn]');
         assert.dom('[data-test-map-pin="dev_1"]').includesText('Ramesh Patel — Device 1');
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('ENABLED');
+        assert.dom('[data-test-location-off-code="drv_1"]').hasText('654321');
+        assert.dom('[data-test-location-off-code="drv_2"]').hasText('112233');
 
         await fillIn('[data-test-pin-input="drv_1"]', '4821');
         await click('[data-test-reset-pin-btn="drv_1"]');
+        await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_2"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 4);
-        assert.strictEqual(successes.length, 4);
+        assert.strictEqual(posts.length, 5);
+        assert.strictEqual(successes.length, 5);
+
+        // Cover response without location_off_code
+        mode = 'post-no-code';
+        await click('[data-test-reset-pin-btn="drv_1"]');
+        await click('[data-test-generate-code-btn="drv_1"]');
 
         // Cover error paths
         mode = 'post-error';
         await click('[data-test-reset-pin-btn="drv_1"]');
+        await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 4);
+        assert.strictEqual(errors.length, 5);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');

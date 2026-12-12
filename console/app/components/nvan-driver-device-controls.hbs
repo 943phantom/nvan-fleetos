@@ -1,9 +1,9 @@
 <div class="mt-4 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-            <h3 class="text-sm font-semibold text-white">Driver Multi-Device Sessions, Location PIN &amp; Live Map</h3>
+            <h3 class="text-sm font-semibold text-white">Driver Multi-Device Sessions, Location-Off Code &amp; Live Map</h3>
             <p class="text-xs text-zinc-400">
-                Log out a driver from any specific device, reset their Location-Sharing PIN, or enable/disable live location sharing.
+                Drivers must enter their office-only Location-Off Code before going offline, taking a break, or signing out while online.
             </p>
         </div>
         <button
@@ -56,8 +56,12 @@
                         <strong class={{if driver.location_sharing_enabled "text-emerald-400" "text-rose-400"}}>
                             {{if driver.location_sharing_enabled "ENABLED" "DISABLED"}}
                         </strong>
-                        | PIN:
-                        <strong>{{if driver.pin_configured "Configured" "Not Set"}}</strong>
+                    </div>
+                    <div class="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-600/60 bg-amber-950/60 px-3 py-1.5">
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Location-Off Code (Office Only)</span>
+                        <strong data-test-location-off-code={{driver.driver_uuid}} class="font-mono text-base tracking-widest text-amber-100">
+                            {{driver.location_off_code}}
+                        </strong>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -87,7 +91,16 @@
                         class="min-h-12 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white"
                         {{on "click" (fn this.resetPin driver.driver_uuid)}}
                     >
-                        Set / Reset PIN
+                        Set Code
+                    </button>
+                    <button
+                        type="button"
+                        data-test-generate-code-btn={{driver.driver_uuid}}
+                        disabled={{this.isBusy}}
+                        class="min-h-12 rounded-lg border border-amber-600 bg-zinc-950 px-3 py-2 text-xs font-semibold text-amber-200"
+                        {{on "click" (fn this.generateCode driver.driver_uuid)}}
+                    >
+                        Generate New
                     </button>
                 </div>
             </div>
