@@ -197,7 +197,7 @@ class PartnerTrackingApiTest extends TestCase
             'label' => 'Company A Feed',
             'partner_name' => 'Company A',
             'scope_type' => 'CONSIGNER',
-            'vehicle_ids' => ['veh_test_a'],
+            'vehicle_ids' => ['veh_test_a', 'veh_missing'],
         ])->assertStatus(201);
 
         $token = (string) $create->json('token');
@@ -240,17 +240,38 @@ class PartnerTrackingApiTest extends TestCase
         $this->get("/v1/partner-track/embed?token={$token}")
             ->assertOk()
             ->assertSee('maps.googleapis.com/maps/api/js');
+
+        // Vehicle B without telemetry ping renders 'Awaiting GPS' in embed HTML
+        $tokenB = (string) $this->postJson('/int/v1/nvan/partner-tokens', [
+            'label' => 'Vehicle B Feed',
+            'vehicle_ids' => ['veh_test_b'],
+        ])->assertStatus(201)->json('token');
+
+        config(['services.google_maps.api_key' => '']);
+        $this->get("/v1/partner-track/embed?token={$tokenB}")
+            ->assertOk()
+            ->assertSee('Awaiting GPS');
     }
 
     public function test_expired_token_is_rejected_and_driver_fallback_works(): void
     {
         $driverUuid = (string) Str::uuid();
+        $columnType = DB::getDriverName() === 'mysql'
+            ? (DB::selectOne("SHOW COLUMNS FROM drivers WHERE Field = 'location'")->Type ?? '')
+            : '';
+        if ($columnType === 'text') {
+            DB::statement('ALTER TABLE drivers MODIFY location POINT NULL');
+            $columnType = 'point';
+        }
+
         DB::table('drivers')->insert([
             'uuid' => $driverUuid,
             'public_id' => 'driver_gps_1',
             'company_uuid' => $this->companyUuid,
             'name' => 'Truck GPS 1',
-            'location' => json_encode(['type' => 'Point', 'coordinates' => [72.5714, 23.0225]]),
+            'location' => $columnType === 'point'
+                ? DB::raw("ST_GeomFromText('POINT(72.5714 23.0225)')")
+                : json_encode(['type' => 'Point', 'coordinates' => [72.5714, 23.0225]]),
             'speed' => 42.0,
             'heading' => 90.0,
             'online' => true,
@@ -293,5 +314,14 @@ class PartnerTrackingApiTest extends TestCase
         ]);
 
         $this->getJson('/v1/partner-track/vehicles?token=' . $token)->assertStatus(401);
+
+        // Also cover GeoJSON string fallback branch directly
+        $svc = new \App\Services\Nvan\PartnerTrackingService();
+        $ref = new \ReflectionMethod($svc, 'extractPointCoordinates');
+        $ref->setAccessible(true);
+        $this->assertSame(
+            ['lng' => 72.5714, 'lat' => 23.0225],
+            $ref->invoke($svc, json_encode(['type' => 'Point', 'coordinates' => [72.5714, 23.0225]]))
+        );
     }
 }

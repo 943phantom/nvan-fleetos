@@ -139,20 +139,16 @@ class PartnerTrackingService
                 ->first();
 
             if ($vehicle !== null) {
-                $ping = Schema::hasTable('nvan_telemetry_pings')
-                    ? TelemetryPing::query()
-                        ->where('vehicle_uuid', $vehicle->uuid)
-                        ->orderByDesc('recorded_at')
-                        ->first()
-                    : null;
+                $ping = TelemetryPing::query()
+                    ->where('vehicle_uuid', $vehicle->uuid)
+                    ->orderByDesc('recorded_at')
+                    ->first();
 
-                $activeTrip = Schema::hasTable('nvan_fleet_trips')
-                    ? FleetTrip::query()
-                        ->where('vehicle_uuid', $vehicle->uuid)
-                        ->whereIn('status', ['DISPATCHED', 'IN_TRANSIT', 'PLANNED'])
-                        ->orderByDesc('created_at')
-                        ->value('trip_number')
-                    : null;
+                $activeTrip = FleetTrip::query()
+                    ->where('vehicle_uuid', $vehicle->uuid)
+                    ->whereIn('status', ['DISPATCHED', 'IN_TRANSIT', 'PLANNED'])
+                    ->orderByDesc('created_at')
+                    ->value('trip_number');
 
                 return [
                     'id' => (string) $vehicle->public_id,
