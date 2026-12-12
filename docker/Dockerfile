@@ -151,6 +151,10 @@ RUN su www-data -s /bin/sh -c "composer install --no-scripts --optimize-autoload
 RUN --mount=type=bind,source=docker/scripts/assert-frankenphp-version.php,target=/tmp/assert-frankenphp-version.php \
   php /tmp/assert-frankenphp-version.php /fleetbase/api/vendor/autoload.php
 
+# Normalize Place coordinates to floats (with geocoding fallback) for create & update.
+RUN --mount=type=bind,source=docker/scripts/patch-place-location.php,target=/tmp/patch-place-location.php \
+  php /tmp/patch-place-location.php /fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Controllers/Internal/v1/PlaceController.php
+
 # Install the extensions (api/extensions, a Composer project of its own; see api/extensions/README.md).
 # extensions-core-platform.php first describes the packages core just installed as fleetbase/core-platform,
 # so this installs only what the extensions add. Its own layer: changing core code does not reinstall them.
