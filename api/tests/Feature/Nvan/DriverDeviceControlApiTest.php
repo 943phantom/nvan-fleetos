@@ -312,14 +312,63 @@ class DriverDeviceControlApiTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        // Second core driver with non-JSON raw custom field value
+        $userUuid2 = (string) \Illuminate\Support\Str::uuid();
+        $driverUuid2 = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('users')->insert([
+            'uuid' => $userUuid2,
+            'name' => 'Raw CF Driver',
+            'phone' => '+919999000022',
+        ]);
+        \Illuminate\Support\Facades\DB::table('drivers')->insert([
+            'uuid' => $driverUuid2,
+            'public_id' => 'driver_core_sync_2',
+            'user_uuid' => $userUuid2,
+            'company_uuid' => 'comp_fleet_api_1',
+            'meta' => null,
+        ]);
+        \Illuminate\Support\Facades\DB::table('custom_field_values')->insert([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'custom_field_uuid' => $cfUuid,
+            'subject_uuid' => $driverUuid2,
+            'value' => 'PLAIN_CODE_42',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Third core driver falling back to drivers.meta.login_code
+        $userUuid3 = (string) \Illuminate\Support\Str::uuid();
+        $driverUuid3 = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('users')->insert([
+            'uuid' => $userUuid3,
+            'name' => 'Meta Code Driver',
+            'phone' => '+919999000033',
+        ]);
+        \Illuminate\Support\Facades\DB::table('drivers')->insert([
+            'uuid' => $driverUuid3,
+            'public_id' => 'driver_core_sync_3',
+            'user_uuid' => $userUuid3,
+            'company_uuid' => 'comp_fleet_api_1',
+            'meta' => json_encode(['login_code' => '556677']),
+        ]);
+
         Sanctum::actingAs($this->staffUser);
         $resp = $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertOk();
-        $found = collect($resp->json('data'))->firstWhere('driver_uuid', 'driver_core_sync_1');
+        $rows = collect($resp->json('data'));
 
+        $found = $rows->firstWhere('driver_uuid', 'driver_core_sync_1');
         $this->assertNotNull($found);
         $this->assertSame('Yash Core Driver', $found['name']);
         $this->assertSame('+919999000011', $found['phone']);
         $this->assertSame('core', $found['source']);
         $this->assertSame('778899', $found['login_code']);
+
+        $found2 = $rows->firstWhere('driver_uuid', 'driver_core_sync_2');
+        $this->assertNotNull($found2);
+        $this->assertSame('PLAIN_CODE_42', $found2['login_code']);
+
+        $found3 = $rows->firstWhere('driver_uuid', 'driver_core_sync_3');
+        $this->assertNotNull($found3);
+        $this->assertSame('556677', $found3['login_code']);
     }
 }

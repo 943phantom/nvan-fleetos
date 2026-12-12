@@ -261,20 +261,15 @@ class DriverDeviceControlService
         }
 
         // Sync real Fleetbase core drivers + users so names, phones, and login_code match the main dashboard
-        if (Schema::hasTable('drivers')) {
-            $hasUsers = Schema::hasTable('users');
+        if (Schema::hasTable('drivers') && Schema::hasTable('users')) {
             $hasCf = Schema::hasTable('custom_fields') && Schema::hasTable('custom_field_values');
 
-            $coreQuery = DB::table('drivers')->whereNull('drivers.deleted_at');
+            $coreQuery = DB::table('drivers')
+                ->whereNull('drivers.deleted_at')
+                ->leftJoin('users', 'users.uuid', '=', 'drivers.user_uuid')
+                ->select('drivers.uuid', 'drivers.public_id', 'drivers.meta', 'users.name as user_name', 'users.phone as user_phone');
             if ($companyUuid !== null) {
                 $coreQuery->where('drivers.company_uuid', $companyUuid);
-            }
-
-            if ($hasUsers) {
-                $coreQuery->leftJoin('users', 'users.uuid', '=', 'drivers.user_uuid')
-                    ->select('drivers.uuid', 'drivers.public_id', 'drivers.meta', 'users.name as user_name', 'users.phone as user_phone');
-            } else {
-                $coreQuery->select('drivers.uuid', 'drivers.public_id', 'drivers.meta');
             }
 
             $coreDrivers = $coreQuery->get();
