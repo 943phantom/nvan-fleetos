@@ -255,6 +255,17 @@ class PartnerTrackingApiTest extends TestCase
 
     public function test_expired_token_is_rejected_and_driver_fallback_works(): void
     {
+        if (!Schema::hasColumn('drivers', 'location')) {
+            Schema::table('drivers', function (Blueprint $table) {
+                $table->text('location')->nullable();
+                $table->decimal('speed', 8, 2)->default(0);
+                $table->decimal('heading', 8, 2)->default(0);
+                $table->boolean('online')->default(false);
+                $table->string('status')->nullable();
+                $table->timestamps();
+            });
+        }
+
         $driverUuid = (string) Str::uuid();
         $columnType = DB::getDriverName() === 'mysql'
             ? (DB::selectOne("SHOW COLUMNS FROM drivers WHERE Field = 'location'")->Type ?? '')
@@ -264,11 +275,10 @@ class PartnerTrackingApiTest extends TestCase
             $columnType = 'point';
         }
 
-        DB::table('drivers')->insert([
+        $driverRow1 = [
             'uuid' => $driverUuid,
             'public_id' => 'driver_gps_1',
             'company_uuid' => $this->companyUuid,
-            'name' => 'Truck GPS 1',
             'location' => $columnType === 'point'
                 ? DB::raw("ST_GeomFromText('POINT(72.5714 23.0225)')")
                 : json_encode(['type' => 'Point', 'coordinates' => [72.5714, 23.0225]]),
@@ -278,14 +288,19 @@ class PartnerTrackingApiTest extends TestCase
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+        if (Schema::hasTable('users') && Schema::hasColumn('drivers', 'user_uuid')) {
+            $u1 = (string) Str::uuid();
+            DB::table('users')->insert(['uuid' => $u1, 'name' => 'Truck GPS 1', 'phone' => '+919999111122']);
+            $driverRow1['user_uuid'] = $u1;
+        }
+        DB::table('drivers')->insert($driverRow1);
 
         $driverNoCoordsUuid = (string) Str::uuid();
         DB::table('drivers')->insert([
             'uuid' => $driverNoCoordsUuid,
             'public_id' => 'driver_gps_2',
             'company_uuid' => $this->companyUuid,
-            'name' => 'Truck GPS 2',
             'location' => null,
             'online' => false,
             'status' => 'offline',

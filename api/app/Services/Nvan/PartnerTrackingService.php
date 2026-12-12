@@ -168,21 +168,31 @@ class PartnerTrackingService
 
         // 2. Fallback: Check upstream FleetOps drivers table (portable GPS mode via Navigator v3)
         if (Schema::hasTable('drivers')) {
-            $driver = DB::table('drivers')
-                ->whereNull('deleted_at')
-                ->when($companyUuid !== null, static fn ($q) => $q->where('company_uuid', $companyUuid))
+            $hasUsers = Schema::hasTable('users');
+            $driverQuery = DB::table('drivers')
+                ->whereNull('drivers.deleted_at')
+                ->when($companyUuid !== null, static fn ($q) => $q->where('drivers.company_uuid', $companyUuid))
                 ->where(static function ($q) use ($identifier): void {
-                    $q->where('public_id', $identifier)->orWhere('uuid', $identifier);
-                })
-                ->first();
+                    $q->where('drivers.public_id', $identifier)->orWhere('drivers.uuid', $identifier);
+                });
+
+            if ($hasUsers) {
+                $driverQuery->leftJoin('users', 'users.uuid', '=', 'drivers.user_uuid')
+                    ->select('drivers.*', 'users.name as user_name');
+            }
+
+            $driver = $driverQuery->first();
 
             if ($driver !== null) {
                 $coords = $this->extractPointCoordinates($driver->location ?? null, (string) $driver->uuid);
+                $displayName = !empty($driver->user_name)
+                    ? (string) $driver->user_name
+                    : (string) ($driver->name ?? $driver->public_id);
 
                 return [
                     'id' => (string) $driver->public_id,
                     'registration' => (string) $driver->public_id,
-                    'name' => (string) ($driver->name ?? $driver->public_id),
+                    'name' => $displayName,
                     'lat' => $coords['lat'],
                     'lng' => $coords['lng'],
                     'speed_kmh' => (float) ($driver->speed ?? 0.0),
