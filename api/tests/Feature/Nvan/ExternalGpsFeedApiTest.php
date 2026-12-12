@@ -206,10 +206,11 @@ class ExternalGpsFeedApiTest extends TestCase
                 ->assertStatus(422)
                 ->assertJsonPath('ok', false);
 
-            // 6. Toggle, 404 guards, Artisan pollDueFeeds (due vs not-due)
+            // 6. Toggle, numeric ID lookup, 404 guards, Artisan pollDueFeeds (due vs not-due)
             $this->postJson('/int/v1/nvan/external-gps-feeds/missing/sync')->assertStatus(404);
             $this->postJson('/int/v1/nvan/external-gps-feeds/missing/toggle')->assertStatus(404);
             $this->deleteJson('/int/v1/nvan/external-gps-feeds/missing')->assertStatus(404);
+            $this->postJson("/int/v1/nvan/external-gps-feeds/{$stored->id}/toggle", ['is_active' => true])->assertOk();
 
             $this->postJson("/int/v1/nvan/external-gps-feeds/{$feedUuid}/toggle", ['is_active' => false])
                 ->assertOk()
@@ -284,12 +285,12 @@ class ExternalGpsFeedApiTest extends TestCase
             Schema::dropIfExists('positions');
             if ($createdDrivers ?? false) {
                 Schema::dropIfExists('drivers');
-            } else {
+            } elseif (Schema::hasTable('drivers')) {
                 DB::table('drivers')->where('public_id', 'driver_match_1')->delete();
             }
             if ($createdVehicles ?? false) {
                 Schema::dropIfExists('vehicles');
-            } else {
+            } elseif (Schema::hasTable('vehicles')) {
                 DB::table('vehicles')->where('public_id', 'veh_vendor_1')->delete();
             }
         }

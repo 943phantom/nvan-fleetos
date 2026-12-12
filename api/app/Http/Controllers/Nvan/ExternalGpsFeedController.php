@@ -108,7 +108,11 @@ class ExternalGpsFeedController extends Controller
         return ExternalGpsFeed::query()
             ->when($companyUuid !== null, static fn ($q) => $q->where('company_uuid', $companyUuid))
             ->where(static function ($q) use ($id): void {
-                $q->where('uuid', $id)->orWhere('id', $id);
+                if (ctype_digit($id)) {
+                    $q->where('id', (int) $id);
+                } else {
+                    $q->where('uuid', $id);
+                }
             })
             ->first();
     }
