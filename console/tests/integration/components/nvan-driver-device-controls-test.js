@@ -177,6 +177,8 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
 
         await click('[data-test-load-device-controls-btn]');
         assert.dom('[data-test-map-pin="dev_1"]').includesText('Ramesh Patel — Device 1');
+        assert.dom('[data-test-map-pin="ext_feed_1"]').includesText('Vendor A Truck');
+        assert.dom('[data-test-map-pin="ext_feed_2"]').doesNotExist();
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('ENABLED');
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('+918058569448');
         assert.dom('[data-test-login-code="drv_1"]').hasText('449911');

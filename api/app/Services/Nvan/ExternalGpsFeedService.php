@@ -321,10 +321,21 @@ class ExternalGpsFeedService
         $columns = Schema::getColumnListing('positions');
         $filtered = array_intersect_key($row, array_flip($columns));
 
+        $pointExpr = DB::raw(sprintf('ST_GeomFromText(\'POINT(%F %F)\')', $fix['longitude'], $fix['latitude']));
         if (in_array('coordinates', $columns, true) && DB::getDriverName() === 'mysql') {
-            $filtered['coordinates'] = DB::raw(sprintf('ST_GeomFromText(\'POINT(%F %F)\')', $fix['longitude'], $fix['latitude']));
+            $filtered['coordinates'] = $pointExpr;
         }
 
         DB::table('positions')->insert($filtered);
+
+        // Also update live driver/vehicle location column so Fleet-Ops Live Map moves immediately
+        if (DB::getDriverName() === 'mysql') {
+            $targetTable = str_starts_with($feed->target_id, 'veh_') ? 'vehicles' : 'drivers';
+            if (Schema::hasTable($targetTable) && Schema::hasColumn($targetTable, 'location')) {
+                DB::table($targetTable)
+                    ->where('uuid', $subjectUuid)
+                    ->update(['location' => $pointExpr, 'updated_at' => $now]);
+            }
+        }
     }
 }

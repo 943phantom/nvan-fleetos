@@ -58,6 +58,20 @@ export default class NvanDriverDeviceControlsComponent extends Component {
                 }
             }
         }
+        for (const feed of this.externalGpsFeeds) {
+            if (feed.is_active && feed.last_lat !== null && feed.last_lat !== undefined && feed.last_lng !== null && feed.last_lng !== undefined) {
+                pins.push({
+                    driver_uuid: feed.target_id,
+                    driver_name: feed.label,
+                    device_uid: `ext_${feed.uuid}`,
+                    device_label: 'External GPS',
+                    map_label: feed.label,
+                    latitude: feed.last_lat,
+                    longitude: feed.last_lng,
+                    platform: 'external-gps',
+                });
+            }
+        }
         return pins;
     }
 

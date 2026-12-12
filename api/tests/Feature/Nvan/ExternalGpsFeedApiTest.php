@@ -238,6 +238,8 @@ class ExternalGpsFeedApiTest extends TestCase
                     $table->string('public_id')->unique();
                     $table->uuid('user_uuid')->nullable();
                     $table->uuid('company_uuid')->nullable();
+                    $table->point('location')->nullable();
+                    $table->timestamps();
                     $table->softDeletes();
                 });
                 $createdDrivers = true;
