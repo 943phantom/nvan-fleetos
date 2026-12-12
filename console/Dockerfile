@@ -39,6 +39,9 @@ RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts
 # Install app dependencies
 RUN pnpm install --frozen-lockfile
 
+# Raise Fleet-Ops position replay / drawer fetch limit from 900 to 4000 points when bundled from npm.
+RUN node -e "const fs=require('fs'),p=require('path');const targets=['node_modules/@fleetbase/fleetops-engine/addon/components/positions-replay.js','node_modules/@fleetbase/fleetops-engine/addon/components/map/drawer/position-listing.js'];for(const f of targets){if(fs.existsSync(f)){const s=fs.readFileSync(f,'utf8');const n=s.replace(/limit:\s*900,/g,'limit: 4000,');if(n!==s){fs.writeFileSync(f,n);console.log('Patched limit->4000 in '+f);}}}"
+
 # Copy the console directory contents into the container at /console
 COPY . .
 

@@ -159,6 +159,12 @@ RUN --mount=type=bind,source=docker/scripts/patch-place-location.php,target=/tmp
 RUN --mount=type=bind,source=docker/scripts/patch-driver-login-code.php,target=/tmp/patch-driver-login-code.php \
   php /tmp/patch-driver-login-code.php /fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Controllers/Api/v1/DriverController.php
 
+# Allow up to 4,000 position points on the positions endpoint while keeping 100 cap for other resources.
+RUN --mount=type=bind,source=docker/scripts/patch-position-limit.php,target=/tmp/patch-position-limit.php \
+  php /tmp/patch-position-limit.php \
+    /fleetbase/api/vendor/fleetbase/core-api/src/Traits/HasApiModelBehavior.php \
+    /fleetbase/api/vendor/fleetbase/core-api/src/Traits/HasApiModelCache.php
+
 # Install the extensions (api/extensions, a Composer project of its own; see api/extensions/README.md).
 # extensions-core-platform.php first describes the packages core just installed as fleetbase/core-platform,
 # so this installs only what the extensions add. Its own layer: changing core code does not reinstall them.
