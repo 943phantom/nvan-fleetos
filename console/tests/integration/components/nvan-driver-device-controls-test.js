@@ -152,9 +152,47 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await fillIn('[data-test-token-expires]', '2026-12-31');
         await click('[data-test-create-partner-token-btn]');
         assert.dom('[data-test-created-token-value]').hasText('nvt_secret_token_value');
-        await click('[data-test-copy-token-btn]');
-        await click('[data-test-copy-api-btn]');
-        await click('[data-test-copy-embed-btn]');
+
+        // Cover optional partner_name = null and empty expires_at branches
+        await fillIn('[data-test-token-partner]', '');
+        await fillIn('[data-test-token-expires]', '');
+        await click('[data-test-create-partner-token-btn]');
+
+        // Cover clipboard success and failure branches deterministically
+        const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        try {
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: async () => undefined,
+                },
+            });
+            await click('[data-test-copy-token-btn]');
+            await click('[data-test-copy-api-btn]');
+
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {},
+            });
+            await click('[data-test-copy-api-btn]');
+
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: async () => {
+                        throw new Error('Clipboard denied');
+                    },
+                },
+            });
+            await click('[data-test-copy-embed-btn]');
+        } finally {
+            if (originalClipboard) {
+                Object.defineProperty(navigator, 'clipboard', originalClipboard);
+            } else {
+                delete navigator.clipboard;
+            }
+        }
+
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
 
         await fillIn('[data-test-pin-input="drv_1"]', '4821');
@@ -164,7 +202,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-toggle-location-btn="drv_2"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 7);
+        assert.strictEqual(posts.length, 8);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
