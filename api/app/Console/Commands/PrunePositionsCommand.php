@@ -8,12 +8,12 @@ use Illuminate\Console\Command;
 class PrunePositionsCommand extends Command
 {
     protected $signature = 'nvan:prune-positions
-        {--threshold=2000 : Trigger 2-minute downsampling when a subject exceeds this many rows}
+        {--threshold=2000 : Trigger one-time 2-minute downsampling when a trip exceeds this many rows}
         {--bucket-seconds=120 : Time bucket window in seconds (default 120 = 2 minutes)}
-        {--max-keep=4000 : Maximum downsampled position points to retain per subject}
-        {--dry-run : Report how many positions would be deleted without deleting}';
+        {--max-keep=4000 : Maximum downsampled position points to retain per trip}
+        {--dry-run : Report how many positions would be deleted without deleting or recording truncation}';
 
-    protected $description = 'Downsample positions above threshold to 1 point per 2 minutes (max 4,000 per subject).';
+    protected $description = 'Downsample positions ONCE per trip above threshold to 1 point per 2 minutes (max 4,000 per trip).';
 
     public function handle(PositionRetentionService $service): int
     {
@@ -31,10 +31,11 @@ class PrunePositionsCommand extends Command
 
         $mode = $result['dry_run'] ? 'DRY-RUN' : 'APPLIED';
         $this->info(sprintf(
-            '[%s] subjects_scanned=%d subjects_pruned=%d kept=%d deleted=%d (threshold=%d bucket=%ds max_keep=%d)',
+            '[%s] trips_scanned=%d trips_pruned=%d skipped_already_truncated=%d kept=%d deleted=%d (threshold=%d bucket=%ds max_keep=%d)',
             $mode,
-            $result['subjects_scanned'],
-            $result['subjects_pruned'],
+            $result['trips_scanned'],
+            $result['trips_pruned'],
+            $result['skipped_already_truncated'],
             $result['kept'],
             $result['deleted'],
             $result['threshold'],
