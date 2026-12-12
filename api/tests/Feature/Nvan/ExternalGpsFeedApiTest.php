@@ -209,22 +209,33 @@ class ExternalGpsFeedApiTest extends TestCase
                 ->expectsOutputToContain('synced=2 succeeded=1 failed=1')
                 ->assertExitCode(0);
 
-            // 7. Also cover writeToCorePositions driver/vehicle UUID lookup + coordinates column
-            Schema::dropIfExists('drivers');
-            Schema::create('drivers', function ($table) {
-                $table->id();
-                $table->uuid('uuid')->unique();
-                $table->string('public_id')->unique();
-            });
+            // 7. Also cover writeToCorePositions driver/vehicle UUID lookup (without clobbering core schema)
+            $createdDrivers = false;
+            if (!Schema::hasTable('drivers')) {
+                Schema::create('drivers', function ($table) {
+                    $table->id();
+                    $table->uuid('uuid')->unique();
+                    $table->string('public_id')->unique();
+                    $table->uuid('user_uuid')->nullable();
+                    $table->uuid('company_uuid')->nullable();
+                    $table->softDeletes();
+                });
+                $createdDrivers = true;
+            }
             $drvUuid = (string) Str::uuid();
             DB::table('drivers')->insert(['uuid' => $drvUuid, 'public_id' => 'driver_match_1']);
 
-            Schema::dropIfExists('vehicles');
-            Schema::create('vehicles', function ($table) {
-                $table->id();
-                $table->uuid('uuid')->unique();
-                $table->string('public_id')->unique();
-            });
+            $createdVehicles = false;
+            if (!Schema::hasTable('vehicles')) {
+                Schema::create('vehicles', function ($table) {
+                    $table->id();
+                    $table->uuid('uuid')->unique();
+                    $table->string('public_id')->unique();
+                    $table->uuid('company_uuid')->nullable();
+                    $table->softDeletes();
+                });
+                $createdVehicles = true;
+            }
             $vehUuid = (string) Str::uuid();
             DB::table('vehicles')->insert(['uuid' => $vehUuid, 'public_id' => 'veh_vendor_1']);
 
@@ -250,8 +261,16 @@ class ExternalGpsFeedApiTest extends TestCase
             ]);
         } finally {
             Schema::dropIfExists('positions');
-            Schema::dropIfExists('drivers');
-            Schema::dropIfExists('vehicles');
+            if ($createdDrivers ?? false) {
+                Schema::dropIfExists('drivers');
+            } else {
+                DB::table('drivers')->where('public_id', 'driver_match_1')->delete();
+            }
+            if ($createdVehicles ?? false) {
+                Schema::dropIfExists('vehicles');
+            } else {
+                DB::table('vehicles')->where('public_id', 'veh_vendor_1')->delete();
+            }
         }
     }
 }
