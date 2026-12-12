@@ -155,6 +155,10 @@ RUN --mount=type=bind,source=docker/scripts/assert-frankenphp-version.php,target
 RUN --mount=type=bind,source=docker/scripts/patch-place-location.php,target=/tmp/patch-place-location.php \
   php /tmp/patch-place-location.php /fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Controllers/Internal/v1/PlaceController.php
 
+# Support office-issued permanent per-driver login_code (Custom Field or meta) without SMS/email OTP.
+RUN --mount=type=bind,source=docker/scripts/patch-driver-login-code.php,target=/tmp/patch-driver-login-code.php \
+  php /tmp/patch-driver-login-code.php /fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Controllers/Api/v1/DriverController.php
+
 # Install the extensions (api/extensions, a Composer project of its own; see api/extensions/README.md).
 # extensions-core-platform.php first describes the packages core just installed as fleetbase/core-platform,
 # so this installs only what the extensions add. Its own layer: changing core code does not reinstall them.
