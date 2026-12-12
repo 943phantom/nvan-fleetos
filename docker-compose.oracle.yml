@@ -34,6 +34,8 @@ services:
 
   scheduler:
     image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-api:${NVAN_IMAGE_TAG:-latest}
+    volumes:
+      - "./api/.env:/fleetbase/api/.env:ro"
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
@@ -59,6 +61,8 @@ services:
 
   queue:
     image: ${NVAN_IMAGE_REGISTRY:-ghcr.io/943phantom}/fleetbase-api:${NVAN_IMAGE_TAG:-latest}
+    volumes:
+      - "./api/.env:/fleetbase/api/.env:ro"
     environment:
       APP_ENV: production
       APP_DEBUG: "false"

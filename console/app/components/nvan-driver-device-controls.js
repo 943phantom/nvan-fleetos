@@ -174,11 +174,11 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         try {
             await this.fetch.post(`nvan/external-gps-feeds/${uuid}/sync`, {});
             this.notifications.success('External GPS location synced.');
-            await this.loadControls();
         } catch (error) {
             this.notifications.serverError(error);
         } finally {
             this.isBusy = false;
+            await this.loadControls();
         }
     }
 

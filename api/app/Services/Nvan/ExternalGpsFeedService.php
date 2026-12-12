@@ -211,9 +211,9 @@ class ExternalGpsFeedService
         }
 
         return $this->normalizeCoords(
-            $entry['latitude'] ?? null,
-            $entry['longitude'] ?? null,
-            $entry['speed'] ?? null,
+            $entry['latitude'] ?? $entry['lat'] ?? null,
+            $entry['longitude'] ?? $entry['lng'] ?? null,
+            $entry['speed'] ?? $entry['speed_kmh'] ?? null,
             $entry['heading'] ?? null,
         );
     }

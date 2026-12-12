@@ -117,8 +117,8 @@ class ExternalGpsFeedApiTest extends TestCase
                 'https://partner.example.com/v1/partner-track/vehicles*' => Http::response([
                     'vehicles' => [
                         'not-an-array',
-                        ['id' => 'driver_other', 'latitude' => 10, 'longitude' => 20],
-                        ['id' => 'driver_match_1', 'latitude' => 26.4477, 'longitude' => 74.7890, 'speed' => 62, 'heading' => 90],
+                        ['id' => 'driver_other', 'lat' => 10, 'lng' => 20],
+                        ['id' => 'driver_match_1', 'lat' => 26.4477, 'lng' => 74.7890, 'speed_kmh' => 62, 'heading' => 90],
                     ],
                 ], 200),
                 'https://partner-single.example.com/*' => Http::response([
