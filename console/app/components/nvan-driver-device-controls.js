@@ -9,6 +9,7 @@ export default class NvanDriverDeviceControlsComponent extends Component {
 
     @tracked drivers = [];
     @tracked partnerTokens = [];
+    @tracked externalGpsFeeds = [];
     @tracked isBusy = false;
     @tracked pinInputs = {};
 
@@ -19,6 +20,25 @@ export default class NvanDriverDeviceControlsComponent extends Component {
     @tracked tokenVehicleId = '';
     @tracked tokenExpiresAt = '';
     @tracked latestCreatedToken = null;
+
+    // Inbound External GPS API Feed creator (Vendor / FleetOS Partner -> FleetOS)
+    @tracked feedLabel = '';
+    @tracked feedTargetId = '';
+    @tracked feedEndpointUrl = '';
+    @tracked feedAuthType = 'BEARER';
+    @tracked feedAuthParamName = '';
+    @tracked feedApiKey = '';
+    @tracked feedFormatType = 'GENERIC_JSON';
+    @tracked feedLatPath = 'latitude';
+    @tracked feedLngPath = 'longitude';
+    @tracked feedSpeedPath = 'speed';
+    @tracked feedHeadingPath = 'heading';
+    @tracked feedMatchVehicleId = '';
+    @tracked feedPollInterval = '2';
+
+    get isGenericFeedFormat() {
+        return this.feedFormatType === 'GENERIC_JSON';
+    }
 
     get mapDevices() {
         const pins = [];
@@ -48,6 +68,8 @@ export default class NvanDriverDeviceControlsComponent extends Component {
             this.drivers = Array.isArray(response?.data) ? response.data : [];
             const tokensRes = await this.fetch.get('nvan/partner-tokens');
             this.partnerTokens = Array.isArray(tokensRes?.tokens) ? tokensRes.tokens : [];
+            const feedsRes = await this.fetch.get('nvan/external-gps-feeds');
+            this.externalGpsFeeds = Array.isArray(feedsRes?.feeds) ? feedsRes.feeds : [];
         } catch (error) {
             this.notifications.serverError(error);
         } finally {
@@ -103,6 +125,83 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         try {
             await this.fetch.post(`nvan/partner-tokens/${uuid}/revoke`, {});
             this.notifications.success('Tracking token revoked.');
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async createExternalGpsFeed() {
+        const label = this.feedLabel.trim();
+        const targetId = this.feedTargetId.trim();
+        const endpointUrl = this.feedEndpointUrl.trim();
+        if (!label || !targetId || !endpointUrl) {
+            this.notifications.warning('Enter label, target driver/vehicle ID, and endpoint URL.');
+            return;
+        }
+
+        this.isBusy = true;
+        try {
+            await this.fetch.post('nvan/external-gps-feeds', {
+                label,
+                target_id: targetId,
+                endpoint_url: endpointUrl,
+                auth_type: this.feedAuthType,
+                auth_param_name: this.feedAuthParamName.trim() || null,
+                api_key: this.feedApiKey.trim() || null,
+                format_type: this.feedFormatType,
+                lat_path: this.feedLatPath.trim() || 'latitude',
+                lng_path: this.feedLngPath.trim() || 'longitude',
+                speed_path: this.feedSpeedPath.trim(),
+                heading_path: this.feedHeadingPath.trim(),
+                match_vehicle_id: this.feedMatchVehicleId.trim() || null,
+                poll_interval_minutes: Number(this.feedPollInterval) || 2,
+            });
+            this.notifications.success('External GPS feed added.');
+            this.feedApiKey = '';
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async syncExternalGpsFeed(uuid) {
+        this.isBusy = true;
+        try {
+            await this.fetch.post(`nvan/external-gps-feeds/${uuid}/sync`, {});
+            this.notifications.success('External GPS location synced.');
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async toggleExternalGpsFeed(feed) {
+        this.isBusy = true;
+        try {
+            await this.fetch.post(`nvan/external-gps-feeds/${feed.uuid}/toggle`, {
+                is_active: !feed.is_active,
+            });
+            this.notifications.success(`Feed ${feed.is_active ? 'paused' : 'enabled'}.`);
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async deleteExternalGpsFeed(uuid) {
+        this.isBusy = true;
+        try {
+            await this.fetch.delete(`nvan/external-gps-feeds/${uuid}`);
+            this.notifications.success('External GPS feed deleted.');
             await this.loadControls();
         } catch (error) {
             this.notifications.serverError(error);

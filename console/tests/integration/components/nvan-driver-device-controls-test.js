@@ -18,6 +18,37 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                 if (mode === 'error') {
                     return Promise.reject(new Error('load failed'));
                 }
+                if (url === 'nvan/external-gps-feeds') {
+                    if (mode === 'empty') {
+                        return Promise.resolve({ feeds: null });
+                    }
+                    return Promise.resolve({
+                        feeds: [
+                            {
+                                uuid: 'feed_1',
+                                label: 'Vendor A Truck',
+                                target_id: 'veh_1',
+                                format_type: 'GENERIC_JSON',
+                                poll_interval_minutes: 2,
+                                is_active: true,
+                                last_lat: 23.0225,
+                                last_lng: 72.5714,
+                                last_error: null,
+                            },
+                            {
+                                uuid: 'feed_2',
+                                label: 'FleetOS Partner Feed',
+                                target_id: 'drv_1',
+                                format_type: 'FLEETOS_PARTNER',
+                                poll_interval_minutes: 5,
+                                is_active: false,
+                                last_lat: null,
+                                last_lng: null,
+                                last_error: 'HTTP 500',
+                            },
+                        ],
+                    });
+                }
                 if (url === 'nvan/partner-tokens') {
                     if (mode === 'empty') {
                         return Promise.resolve({ tokens: null });
@@ -118,6 +149,13 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                 }
                 return Promise.resolve({ data: { location_off_code: '482190' } });
             }
+            delete(url) {
+                posts.push({ url, method: 'DELETE' });
+                if (mode === 'post-error') {
+                    return Promise.reject(new Error('delete failed'));
+                }
+                return Promise.resolve({ deleted: true });
+            }
         }
         class NotificationsStub extends Service {
             success(msg) {
@@ -197,6 +235,32 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
 
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
 
+        // External GPS Feed connector: validation, GENERIC_JSON, FLEETOS_PARTNER, sync, toggle, delete
+        assert.dom('[data-test-external-gps-row="feed_1"]').includesText('ACTIVE');
+        assert.dom('[data-test-external-gps-row="feed_2"]').includesText('PAUSED');
+        await click('[data-test-create-feed-btn]');
+        await fillIn('[data-test-feed-label]', 'Vendor GPS 1');
+        await fillIn('[data-test-feed-target-id]', 'veh_100');
+        await fillIn('[data-test-feed-url]', 'https://vendor.example.com/gps');
+        await fillIn('[data-test-feed-auth-param]', 'X-API-Key');
+        await fillIn('[data-test-feed-api-key]', 'sec_123');
+        await fillIn('[data-test-feed-lat-path]', 'data.lat');
+        await fillIn('[data-test-feed-lng-path]', 'data.lng');
+        await fillIn('[data-test-feed-poll-interval]', '3');
+        await click('[data-test-create-feed-btn]');
+        await fillIn('[data-test-feed-lat-path]', '');
+        await fillIn('[data-test-feed-lng-path]', '');
+        await fillIn('[data-test-feed-format-type]', 'FLEETOS_PARTNER');
+        await fillIn('[data-test-feed-auth-param]', '');
+        await fillIn('[data-test-feed-api-key]', '');
+        await fillIn('[data-test-feed-match-vehicle]', 'veh_100');
+        await fillIn('[data-test-feed-poll-interval]', '');
+        await click('[data-test-create-feed-btn]');
+        await click('[data-test-sync-feed-btn="feed_1"]');
+        await click('[data-test-toggle-feed-btn="feed_1"]');
+        await click('[data-test-toggle-feed-btn="feed_2"]');
+        await click('[data-test-delete-feed-btn="feed_1"]');
+
         await fillIn('[data-test-pin-input="drv_1"]', '4821');
         await click('[data-test-reset-pin-btn="drv_1"]');
         await click('[data-test-generate-code-btn="drv_1"]');
@@ -206,7 +270,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-disable-device-location-btn="dev_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 10);
+        assert.strictEqual(posts.length, 16);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
@@ -222,14 +286,19 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-logout-device-btn="dev_1"]');
         await click('[data-test-create-partner-token-btn]');
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
+        await click('[data-test-create-feed-btn]');
+        await click('[data-test-sync-feed-btn="feed_1"]');
+        await click('[data-test-toggle-feed-btn="feed_1"]');
+        await click('[data-test-delete-feed-btn="feed_1"]');
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 8);
+        assert.strictEqual(errors.length, 12);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');
         assert.dom('[data-test-no-driver-controls]').exists();
         assert.dom('[data-test-no-partner-tokens]').exists();
+        assert.dom('[data-test-no-external-feeds]').exists();
     });
 });

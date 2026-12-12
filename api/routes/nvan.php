@@ -6,6 +6,7 @@ use App\Http\Controllers\Nvan\CustomerPortalController;
 use App\Http\Controllers\Nvan\DriverDeviceController;
 use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
+use App\Http\Controllers\Nvan\ExternalGpsFeedController;
 use App\Http\Controllers\Nvan\FleetOpsController;
 use App\Http\Controllers\Nvan\PartnerTrackingController;
 use App\Http\Controllers\Nvan\PodController;
@@ -135,6 +136,13 @@ Route::prefix('int/v1/nvan')
         Route::get('/partner-tokens', [PartnerTrackingController::class, 'index']);
         Route::post('/partner-tokens', [PartnerTrackingController::class, 'store']);
         Route::post('/partner-tokens/{id}/revoke', [PartnerTrackingController::class, 'revoke']);
+
+        // Inbound External GPS API Feed Connectors (External Vendor / FleetOS Partner -> FleetOS)
+        Route::get('/external-gps-feeds', [ExternalGpsFeedController::class, 'index']);
+        Route::post('/external-gps-feeds', [ExternalGpsFeedController::class, 'store']);
+        Route::post('/external-gps-feeds/{id}/sync', [ExternalGpsFeedController::class, 'sync']);
+        Route::post('/external-gps-feeds/{id}/toggle', [ExternalGpsFeedController::class, 'toggle']);
+        Route::delete('/external-gps-feeds/{id}', [ExternalGpsFeedController::class, 'destroy']);
     });
 
 // 8.1, 8.3 & 9.2 Public Customer Tracking Portal, Case Studies & Showcase ROI Calculator
