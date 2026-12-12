@@ -87,6 +87,12 @@ class DriverDeviceControlApiTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.session_active', true);
 
+        // Unregistered device falls back to driver-level location_sharing_enabled
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-unregistered')
+            ->assertStatus(200)
+            ->assertJsonPath('data.session_active', false)
+            ->assertJsonPath('data.location_sharing_enabled', true);
+
         $this->getJson('/v1/nvan/driver/device-status')
             ->assertStatus(422);
 
