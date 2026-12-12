@@ -240,4 +240,86 @@ class DriverDeviceControlApiTest extends TestCase
         $revokedTokenSession = $svc->revokeDevice('drv_multi_1', 'uid-token-test', 'usr_staff_1');
         $this->assertFalse($revokedTokenSession->is_active);
     }
+
+    public function test_list_driver_controls_syncs_core_drivers_users_and_login_code(): void
+    {
+        $schema = \Illuminate\Support\Facades\Schema::class;
+        if (!$schema::hasTable('users')) {
+            $schema::create('users', function ($table) {
+                $table->id();
+                $table->uuid('uuid')->unique();
+                $table->string('name')->nullable();
+                $table->string('phone')->nullable();
+            });
+        }
+        if (!$schema::hasTable('drivers')) {
+            $schema::create('drivers', function ($table) {
+                $table->id();
+                $table->uuid('uuid')->unique();
+                $table->string('public_id')->unique();
+                $table->uuid('user_uuid')->nullable();
+                $table->uuid('company_uuid')->nullable();
+                $table->json('meta')->nullable();
+                $table->softDeletes();
+            });
+        }
+        if (!$schema::hasTable('custom_fields')) {
+            $schema::create('custom_fields', function ($table) {
+                $table->id();
+                $table->uuid('uuid')->unique();
+                $table->string('name');
+                $table->softDeletes();
+            });
+        }
+        if (!$schema::hasTable('custom_field_values')) {
+            $schema::create('custom_field_values', function ($table) {
+                $table->id();
+                $table->uuid('uuid')->unique();
+                $table->uuid('custom_field_uuid');
+                $table->uuid('subject_uuid');
+                $table->text('value')->nullable();
+                $table->timestamps();
+                $table->softDeletes();
+            });
+        }
+
+        $userUuid = (string) \Illuminate\Support\Str::uuid();
+        $driverUuid = (string) \Illuminate\Support\Str::uuid();
+        $cfUuid = (string) \Illuminate\Support\Str::uuid();
+
+        \Illuminate\Support\Facades\DB::table('users')->insert([
+            'uuid' => $userUuid,
+            'name' => 'Yash Core Driver',
+            'phone' => '+919999000011',
+        ]);
+        \Illuminate\Support\Facades\DB::table('drivers')->insert([
+            'uuid' => $driverUuid,
+            'public_id' => 'driver_core_sync_1',
+            'user_uuid' => $userUuid,
+            'company_uuid' => 'comp_fleet_api_1',
+            'meta' => json_encode(['login_code' => '112233']),
+        ]);
+        \Illuminate\Support\Facades\DB::table('custom_fields')->insert([
+            'uuid' => $cfUuid,
+            'name' => 'login_code',
+        ]);
+        \Illuminate\Support\Facades\DB::table('custom_field_values')->insert([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'custom_field_uuid' => $cfUuid,
+            'subject_uuid' => $driverUuid,
+            'value' => json_encode('778899'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Sanctum::actingAs($this->staffUser);
+        $resp = $this->getJson('/int/v1/nvan/fleet/driver-controls')->assertOk();
+        $found = collect($resp->json('data'))->firstWhere('driver_uuid', 'driver_core_sync_1');
+
+        $this->assertNotNull($found);
+        $this->assertSame('Yash Core Driver', $found['name']);
+        $this->assertSame('+919999000011', $found['phone']);
+        $this->assertSame('core', $found['source']);
+        $this->assertSame('778899', $found['login_code']);
+    }
 }

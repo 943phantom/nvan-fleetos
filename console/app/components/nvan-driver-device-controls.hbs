@@ -52,16 +52,38 @@
                     <div class="text-xs text-zinc-400">
                         ID:
                         {{driver.driver_uuid}}
+                        {{#if driver.phone}}
+                            |
+                            {{driver.phone}}
+                        {{/if}}
                         | Location Sharing:
                         <strong class={{if driver.location_sharing_enabled "text-emerald-400" "text-rose-400"}}>
                             {{if driver.location_sharing_enabled "ENABLED" "DISABLED"}}
                         </strong>
                     </div>
-                    <div class="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-600/60 bg-amber-950/60 px-3 py-1.5">
-                        <span class="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Location-Off Code (Office Only)</span>
-                        <strong data-test-location-off-code={{driver.driver_uuid}} class="font-mono text-base tracking-widest text-amber-100">
-                            {{driver.location_off_code}}
-                        </strong>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center gap-2 rounded-lg border border-amber-600/60 bg-amber-950/60 px-3 py-1.5">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Location-Off Code (Office Only)</span>
+                            <strong data-test-location-off-code={{driver.driver_uuid}} class="font-mono text-base tracking-widest text-amber-100">
+                                {{driver.location_off_code}}
+                            </strong>
+                        </div>
+                        {{#if driver.login_code}}
+                            <div class="inline-flex items-center gap-2 rounded-lg border border-emerald-600/60 bg-emerald-950/60 px-3 py-1.5">
+                                <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">Login Code (No OTP)</span>
+                                <strong data-test-login-code={{driver.driver_uuid}} class="font-mono text-sm tracking-wider text-emerald-100">
+                                    {{driver.login_code}}
+                                </strong>
+                            </div>
+                        {{/if}}
+                        <button
+                            type="button"
+                            data-test-prefill-share-btn={{driver.driver_uuid}}
+                            class="min-h-10 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-zinc-800"
+                            {{on "click" (fn this.prefillShareForDriver driver)}}
+                        >
+                            Share GPS Link
+                        </button>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -147,4 +169,152 @@
     {{else}}
         <p data-test-no-driver-controls class="text-xs text-zinc-500">Click "Load Driver Devices &amp; Map" to manage driver devices, PINs, and live multi-device locations.</p>
     {{/each}}
+
+    <div data-test-partner-tracking-panel class="mt-6 rounded-lg border border-zinc-800 bg-zinc-900 p-4 space-y-4">
+        <div>
+            <h3 class="text-sm font-semibold text-white">Scoped Partner / Vehicle GPS Tracking Keys &amp; Embeddable Map</h3>
+            <p class="text-xs text-zinc-400">
+                Create a vehicle- or consigner-scoped API key and read-only Google Map link directly from FleetOS — no CLI or curl required.
+            </p>
+        </div>
+
+        <div class="grid gap-3 md:grid-cols-5">
+            <input
+                type="text"
+                aria-label="Tracking Token Label"
+                data-test-token-label
+                value={{this.tokenLabel}}
+                placeholder="Label (e.g. Customer A - Truck 8734)"
+                class="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+                {{on "input" (fn this.updateTokenField "tokenLabel")}}
+            />
+            <input
+                type="text"
+                aria-label="Partner or Consigner Name"
+                data-test-token-partner
+                value={{this.partnerName}}
+                placeholder="Partner / Consigner Name"
+                class="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+                {{on "input" (fn this.updateTokenField "partnerName")}}
+            />
+            <select
+                aria-label="Tracking Scope"
+                data-test-token-scope
+                value={{this.tokenScope}}
+                class="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+                {{on "change" (fn this.updateTokenField "tokenScope")}}
+            >
+                <option value="VEHICLE">Single Vehicle / Driver</option>
+                <option value="CONSIGNER">Consigner (Multiple)</option>
+            </select>
+            <input
+                type="text"
+                aria-label="Driver or Vehicle IDs"
+                data-test-token-vehicle-id
+                value={{this.tokenVehicleId}}
+                placeholder="driver_... or veh_... (comma-separated)"
+                class="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+                {{on "input" (fn this.updateTokenField "tokenVehicleId")}}
+            />
+            <input
+                type="date"
+                aria-label="Token Expiry Date"
+                data-test-token-expires
+                value={{this.tokenExpiresAt}}
+                class="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+                {{on "input" (fn this.updateTokenField "tokenExpiresAt")}}
+            />
+        </div>
+
+        <button
+            type="button"
+            data-test-create-partner-token-btn
+            disabled={{this.isBusy}}
+            class="min-h-12 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+            {{on "click" this.createPartnerToken}}
+        >
+            Create Tracking Key &amp; Map Link
+        </button>
+
+        {{#if this.latestCreatedToken}}
+            <div data-test-latest-partner-token class="rounded-lg border border-emerald-700/60 bg-emerald-950/30 p-3 text-xs space-y-2">
+                <div class="font-semibold text-emerald-300">Share these credentials now (secret token is shown only once):</div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-zinc-400">Token:</span>
+                    <code data-test-created-token-value class="rounded bg-zinc-950 px-2 py-1 font-mono text-emerald-200">{{this.latestCreatedToken.token}}</code>
+                    <button
+                        type="button"
+                        data-test-copy-token-btn
+                        class="rounded border border-zinc-700 px-2.5 py-1 text-zinc-200 hover:bg-zinc-800"
+                        {{on "click" (fn this.copyText this.latestCreatedToken.token "Tracking token")}}
+                    >
+                        Copy
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-zinc-400">JSON API:</span>
+                    <code class="rounded bg-zinc-950 px-2 py-1 font-mono text-zinc-200">{{this.latestCreatedToken.endpoints.vehicles}}</code>
+                    <button
+                        type="button"
+                        data-test-copy-api-btn
+                        class="rounded border border-zinc-700 px-2.5 py-1 text-zinc-200 hover:bg-zinc-800"
+                        {{on "click" (fn this.copyText this.latestCreatedToken.endpoints.vehicles "JSON API URL")}}
+                    >
+                        Copy
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-zinc-400">Live Map URL:</span>
+                    <a
+                        href={{this.latestCreatedToken.endpoints.embed}}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="font-mono text-emerald-400 underline break-all"
+                    >
+                        {{this.latestCreatedToken.endpoints.embed}}
+                    </a>
+                    <button
+                        type="button"
+                        data-test-copy-embed-btn
+                        class="rounded border border-zinc-700 px-2.5 py-1 text-zinc-200 hover:bg-zinc-800"
+                        {{on "click" (fn this.copyText this.latestCreatedToken.endpoints.embed "Live Map URL")}}
+                    >
+                        Copy
+                    </button>
+                </div>
+            </div>
+        {{/if}}
+
+        {{#if this.partnerTokens.length}}
+            <div class="space-y-2">
+                {{#each this.partnerTokens as |tok|}}
+                    <div
+                        data-test-partner-token-row={{tok.uuid}}
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs"
+                    >
+                        <div>
+                            <strong class="text-white">{{tok.label}}</strong>
+                            <span class="ml-2 text-zinc-400">{{tok.token_prefix}}… ({{tok.scope_type}})</span>
+                            <span class="ml-2 {{if tok.is_active 'text-emerald-400' 'text-rose-400'}}">
+                                {{if tok.is_active "ACTIVE" "REVOKED"}}
+                            </span>
+                        </div>
+                        {{#if tok.is_active}}
+                            <button
+                                type="button"
+                                data-test-revoke-partner-token-btn={{tok.uuid}}
+                                disabled={{this.isBusy}}
+                                class="min-h-10 rounded-lg border border-rose-700 bg-rose-950/60 px-3 py-1 text-xs font-semibold text-rose-200"
+                                {{on "click" (fn this.revokePartnerToken tok.uuid)}}
+                            >
+                                Revoke
+                            </button>
+                        {{/if}}
+                    </div>
+                {{/each}}
+            </div>
+        {{else}}
+            <p data-test-no-partner-tokens class="text-xs text-zinc-500">No partner tracking keys created yet.</p>
+        {{/if}}
+    </div>
 </div>

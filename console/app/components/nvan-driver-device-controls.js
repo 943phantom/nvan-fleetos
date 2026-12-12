@@ -8,8 +8,17 @@ export default class NvanDriverDeviceControlsComponent extends Component {
     @service notifications;
 
     @tracked drivers = [];
+    @tracked partnerTokens = [];
     @tracked isBusy = false;
     @tracked pinInputs = {};
+
+    // Partner Tracking Token creator (no manual curl needed)
+    @tracked tokenLabel = '';
+    @tracked partnerName = '';
+    @tracked tokenScope = 'VEHICLE';
+    @tracked tokenVehicleId = '';
+    @tracked tokenExpiresAt = '';
+    @tracked latestCreatedToken = null;
 
     get mapDevices() {
         const pins = [];
@@ -37,10 +46,76 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         try {
             const response = await this.fetch.get('nvan/fleet/driver-controls');
             this.drivers = Array.isArray(response?.data) ? response.data : [];
+            const tokensRes = await this.fetch.get('nvan/partner-tokens');
+            this.partnerTokens = Array.isArray(tokensRes?.tokens) ? tokensRes.tokens : [];
         } catch (error) {
             this.notifications.serverError(error);
         } finally {
             this.isBusy = false;
+        }
+    }
+
+    @action updateTokenField(field, event) {
+        this[field] = event.target.value;
+    }
+
+    @action prefillShareForDriver(driver) {
+        this.tokenVehicleId = driver.driver_uuid;
+        this.tokenLabel = `${driver.name} Live GPS`;
+        this.tokenScope = 'VEHICLE';
+    }
+
+    @action async createPartnerToken() {
+        const targetId = this.tokenVehicleId.trim();
+        const label = this.tokenLabel.trim();
+        if (!targetId || !label) {
+            this.notifications.warning('Enter both a label and a driver/vehicle ID.');
+            return;
+        }
+
+        this.isBusy = true;
+        try {
+            const payload = {
+                label,
+                partner_name: this.partnerName.trim() || null,
+                scope_type: this.tokenScope,
+                vehicle_ids: targetId.split(',').map((s) => s.trim()).filter(Boolean),
+            };
+            if (this.tokenExpiresAt.trim()) {
+                payload.expires_at = this.tokenExpiresAt.trim();
+            }
+            const response = await this.fetch.post('nvan/partner-tokens', payload);
+            this.latestCreatedToken = response;
+            this.notifications.success('Partner tracking token created.');
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async revokePartnerToken(uuid) {
+        this.isBusy = true;
+        try {
+            await this.fetch.post(`nvan/partner-tokens/${uuid}/revoke`, {});
+            this.notifications.success('Tracking token revoked.');
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action async copyText(text, label) {
+        try {
+            if (navigator?.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                this.notifications.success(`${label} copied.`);
+            }
+        } catch {
+            this.notifications.warning(`Unable to copy ${label}. Please copy manually.`);
         }
     }
 

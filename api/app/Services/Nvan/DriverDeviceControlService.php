@@ -255,7 +255,65 @@ class DriverDeviceControlService
                 'driver_uuid' => $d->public_id,
                 'name' => $d->full_name ?? $d->public_id,
                 'phone' => $d->phone,
+                'source' => 'nvan',
+                'login_code' => null,
             ];
+        }
+
+        // Sync real Fleetbase core drivers + users so names, phones, and login_code match the main dashboard
+        if (Schema::hasTable('drivers')) {
+            $hasUsers = Schema::hasTable('users');
+            $hasCf = Schema::hasTable('custom_fields') && Schema::hasTable('custom_field_values');
+
+            $coreQuery = DB::table('drivers')->whereNull('drivers.deleted_at');
+            if ($companyUuid !== null) {
+                $coreQuery->where('drivers.company_uuid', $companyUuid);
+            }
+
+            if ($hasUsers) {
+                $coreQuery->leftJoin('users', 'users.uuid', '=', 'drivers.user_uuid')
+                    ->select('drivers.uuid', 'drivers.public_id', 'drivers.meta', 'users.name as user_name', 'users.phone as user_phone');
+            } else {
+                $coreQuery->select('drivers.uuid', 'drivers.public_id', 'drivers.meta');
+            }
+
+            $coreDrivers = $coreQuery->get();
+            $loginCodesByDriverUuid = [];
+
+            if ($hasCf && $coreDrivers->isNotEmpty()) {
+                $uuids = $coreDrivers->pluck('uuid')->all();
+                $cfRows = DB::table('custom_field_values')
+                    ->join('custom_fields', 'custom_fields.uuid', '=', 'custom_field_values.custom_field_uuid')
+                    ->whereIn('custom_field_values.subject_uuid', $uuids)
+                    ->where('custom_fields.name', 'login_code')
+                    ->whereNull('custom_field_values.deleted_at')
+                    ->whereNull('custom_fields.deleted_at')
+                    ->orderBy('custom_field_values.updated_at')
+                    ->get(['custom_field_values.subject_uuid', 'custom_field_values.value']);
+
+                foreach ($cfRows as $row) {
+                    $decoded = json_decode((string) $row->value, true);
+                    $raw = (json_last_error() === JSON_ERROR_NONE && (is_string($decoded) || is_int($decoded) || is_float($decoded)))
+                        ? (string) $decoded
+                        : (string) $row->value;
+                    $loginCodesByDriverUuid[(string) $row->subject_uuid] = trim($raw, " \t\n\r\0\x0B\"");
+                }
+            }
+
+            foreach ($coreDrivers as $cd) {
+                $meta = is_string($cd->meta ?? null) ? json_decode($cd->meta, true) : (array) ($cd->meta ?? []);
+                $metaCode = data_get($meta, 'login_code');
+                $loginCode = $loginCodesByDriverUuid[(string) $cd->uuid]
+                    ?? ((is_string($metaCode) || is_int($metaCode) || is_float($metaCode)) ? trim((string) $metaCode) : null);
+
+                $driversById[(string) $cd->public_id] = [
+                    'driver_uuid' => (string) $cd->public_id,
+                    'name' => !empty($cd->user_name) ? (string) $cd->user_name : (string) $cd->public_id,
+                    'phone' => !empty($cd->user_phone) ? (string) $cd->user_phone : null,
+                    'source' => 'core',
+                    'login_code' => $loginCode !== '' ? $loginCode : null,
+                ];
+            }
         }
 
         $sessionsQuery = DriverDeviceSession::query()->orderBy('device_number');
@@ -271,7 +329,13 @@ class DriverDeviceControlService
 
         $result = [];
         foreach ($allIds as $driverId) {
-            $meta = $driversById[$driverId] ?? ['driver_uuid' => $driverId, 'name' => $driverId, 'phone' => null];
+            $meta = $driversById[$driverId] ?? [
+                'driver_uuid' => $driverId,
+                'name' => $driverId,
+                'phone' => null,
+                'source' => 'unknown',
+                'login_code' => null,
+            ];
             $control = $controls->get($driverId) ?? $this->getOrCreateControl($driverId, null, $companyUuid);
             $control = $this->ensurePinExists($control);
             $driverSessions = ($sessions->get($driverId) ?? collect())->map(function (DriverDeviceSession $s) use ($meta) {
@@ -298,6 +362,8 @@ class DriverDeviceControlService
                 'driver_uuid' => $driverId,
                 'name' => $meta['name'],
                 'phone' => $meta['phone'],
+                'source' => $meta['source'] ?? 'unknown',
+                'login_code' => $meta['login_code'] ?? null,
                 'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
                 'pin_configured' => true,
                 'location_off_code' => $this->getReadableLocationOffCode($control),

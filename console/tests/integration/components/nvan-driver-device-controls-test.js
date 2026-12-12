@@ -14,9 +14,32 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         const errors = [];
 
         class FetchStub extends Service {
-            get() {
+            get(url) {
                 if (mode === 'error') {
                     return Promise.reject(new Error('load failed'));
+                }
+                if (url === 'nvan/partner-tokens') {
+                    if (mode === 'empty') {
+                        return Promise.resolve({ tokens: null });
+                    }
+                    return Promise.resolve({
+                        tokens: [
+                            {
+                                uuid: 'tok_1',
+                                label: 'Customer A - Truck 1',
+                                token_prefix: 'nvt_abc12345',
+                                scope_type: 'VEHICLE',
+                                is_active: true,
+                            },
+                            {
+                                uuid: 'tok_2',
+                                label: 'Old Token',
+                                token_prefix: 'nvt_old99999',
+                                scope_type: 'CONSIGNER',
+                                is_active: false,
+                            },
+                        ],
+                    });
                 }
                 if (mode === 'empty') {
                     return Promise.resolve({ data: null });
@@ -26,6 +49,8 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                         {
                             driver_uuid: 'drv_1',
                             name: 'Ramesh Patel',
+                            phone: '+918058569448',
+                            login_code: '449911',
                             location_sharing_enabled: true,
                             pin_configured: true,
                             location_off_code: '654321',
@@ -77,6 +102,15 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                 if (mode === 'post-error') {
                     return Promise.reject(new Error('post failed'));
                 }
+                if (url === 'nvan/partner-tokens') {
+                    return Promise.resolve({
+                        token: 'nvt_secret_token_value',
+                        endpoints: {
+                            vehicles: 'https://fleetos.9er.me/v1/partner-track/vehicles',
+                            embed: 'https://fleetos.9er.me/v1/partner-track/embed?token=nvt_secret_token_value',
+                        },
+                    });
+                }
                 if (mode === 'post-no-code') {
                     return Promise.resolve({ data: {} });
                 }
@@ -85,6 +119,9 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         }
         class NotificationsStub extends Service {
             success(msg) {
+                successes.push(msg);
+            }
+            warning(msg) {
                 successes.push(msg);
             }
             serverError(err) {
@@ -101,8 +138,24 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-load-device-controls-btn]');
         assert.dom('[data-test-map-pin="dev_1"]').includesText('Ramesh Patel — Device 1');
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('ENABLED');
+        assert.dom('[data-test-driver-control-card="drv_1"]').includesText('+918058569448');
+        assert.dom('[data-test-login-code="drv_1"]').hasText('449911');
         assert.dom('[data-test-location-off-code="drv_1"]').hasText('654321');
         assert.dom('[data-test-location-off-code="drv_2"]').hasText('112233');
+        assert.dom('[data-test-partner-token-row="tok_1"]').includesText('ACTIVE');
+        assert.dom('[data-test-partner-token-row="tok_2"]').includesText('REVOKED');
+
+        // Partner tracking token validation + prefill + create + copy + revoke
+        await click('[data-test-create-partner-token-btn]');
+        await click('[data-test-prefill-share-btn="drv_1"]');
+        await fillIn('[data-test-token-partner]', 'Customer A');
+        await fillIn('[data-test-token-expires]', '2026-12-31');
+        await click('[data-test-create-partner-token-btn]');
+        assert.dom('[data-test-created-token-value]').hasText('nvt_secret_token_value');
+        await click('[data-test-copy-token-btn]');
+        await click('[data-test-copy-api-btn]');
+        await click('[data-test-copy-embed-btn]');
+        await click('[data-test-revoke-partner-token-btn="tok_1"]');
 
         await fillIn('[data-test-pin-input="drv_1"]', '4821');
         await click('[data-test-reset-pin-btn="drv_1"]');
@@ -111,8 +164,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-toggle-location-btn="drv_2"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 5);
-        assert.strictEqual(successes.length, 5);
+        assert.strictEqual(posts.length, 7);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
@@ -125,13 +177,16 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
+        await click('[data-test-create-partner-token-btn]');
+        await click('[data-test-revoke-partner-token-btn="tok_1"]');
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 5);
+        assert.strictEqual(errors.length, 7);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');
         assert.dom('[data-test-no-driver-controls]').exists();
+        assert.dom('[data-test-no-partner-tokens]').exists();
     });
 });
