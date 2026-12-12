@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -31,6 +32,7 @@ class PartnerTrackingApiTest extends TestCase
         $this->companyUuid = (string) Str::uuid();
 
         $user = new class extends User {
+            use HasApiTokens;
             public string $uuid = '';
             public string $company_uuid = '';
         };
