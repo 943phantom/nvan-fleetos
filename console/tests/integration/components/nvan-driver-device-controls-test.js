@@ -199,7 +199,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-reset-pin-btn="drv_1"]');
         await click('[data-test-generate-code-btn="drv_1"]');
         await click('[data-test-toggle-location-btn="drv_1"]');
-        await click('[data-test-toggle-location-btn="drv_2"]');
+        await click('[data-test-force-enable-location-btn="drv_2"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
         assert.strictEqual(posts.length, 8);

@@ -124,6 +124,7 @@ class DriverDeviceControlService
             'device_number' => $session?->device_number,
             'device_label' => $session?->device_label,
             'location_sharing_enabled' => (bool) $control->location_sharing_enabled,
+            'location_control_updated_at' => $control->updated_at?->toIso8601String(),
             'pin_required' => true,
         ];
     }
@@ -238,8 +239,20 @@ class DriverDeviceControlService
             'updated_by' => $updatedBy,
         ]);
         $control->save();
+        // Always bump updated_at so a master Enable command overrides a local PIN pause on devices.
+        $control->touch();
+
+        DriverDeviceSession::query()
+            ->where('driver_uuid', $driverUuid)
+            ->where('is_active', true)
+            ->update(['is_online' => $enabled]);
 
         return $control->fresh();
+    }
+
+    public function enableLocationSharingByDriver(string $driverUuid): DriverLocationControl
+    {
+        return $this->setLocationSharingEnabled($driverUuid, true, 'driver_self_enable');
     }
 
     public function listDriverControls(?string $companyUuid = null): array

@@ -156,10 +156,9 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         }
     }
 
-    @action async toggleLocationSharing(driver) {
+    @action async setLocationSharing(driver, nextEnabled) {
         this.isBusy = true;
         try {
-            const nextEnabled = !driver.location_sharing_enabled;
             await this.fetch.post(`nvan/fleet/driver-controls/${driver.driver_uuid}/location-sharing`, {
                 enabled: nextEnabled,
             });

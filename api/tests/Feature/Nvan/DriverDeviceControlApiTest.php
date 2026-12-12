@@ -216,12 +216,23 @@ class DriverDeviceControlApiTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.session_active', true);
 
-        // Re-enable location sharing and verify revoked Device 2 still gets 401 on track
+        // Re-enable location sharing via driver self-enable (zero PIN/friction)
+        $this->postJson('/v1/nvan/driver/enable-location', [
+            'driver_id' => 'drv_multi_1',
+        ])->assertStatus(200)->assertJsonPath('data.location_sharing_enabled', true);
+
+        // Office master re-enable still works and updates location_control_updated_at
         Sanctum::actingAs($this->staffUser);
         $this->postJson('/int/v1/nvan/fleet/driver-controls/drv_multi_1/location-sharing', ['enabled' => true])
-            ->assertStatus(200);
+            ->assertStatus(200)
+            ->assertJsonPath('data.location_sharing_enabled', true);
 
         Sanctum::actingAs($driverUser);
+        $this->getJson('/v1/nvan/driver/device-status?driver_id=drv_multi_1&device_uid=uid-phone-1')
+            ->assertStatus(200)
+            ->assertJsonPath('data.location_sharing_enabled', true)
+            ->assertJsonStructure(['data' => ['location_control_updated_at']]);
+
         $this->postJson('/v1/nvan/driver/device-track', [
             'driver_id' => 'drv_multi_1',
             'device_uid' => 'uid-phone-2',

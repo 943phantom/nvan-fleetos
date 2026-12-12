@@ -101,6 +101,22 @@ class DriverDeviceController extends Controller
         return response()->json($result);
     }
 
+    public function enableLocation(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $driverUuid = (string) ($request->input('driver_id') ?? $user?->driver?->public_id ?? $user?->uuid ?? $user?->id);
+        $control = $this->service->enableLocationSharingByDriver($driverUuid);
+
+        return response()->json([
+            'data' => [
+                'driver_uuid' => $control->driver_uuid,
+                'location_sharing_enabled' => true,
+                'location_control_updated_at' => $control->updated_at?->toIso8601String(),
+                'pin_required' => true,
+            ],
+        ]);
+    }
+
     public function trackDevice(Request $request): JsonResponse
     {
         $validated = $request->validate([

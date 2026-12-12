@@ -160,6 +160,7 @@ Route::prefix('v1/nvan/driver')
         Route::post('/device-register', [DriverDeviceController::class, 'registerDevice']);
         Route::get('/device-status', [DriverDeviceController::class, 'deviceStatus']);
         Route::post('/verify-location-pin', [DriverDeviceController::class, 'verifyPin']);
+        Route::post('/enable-location', [DriverDeviceController::class, 'enableLocation']);
         Route::post('/device-track', [DriverDeviceController::class, 'trackDevice']);
     });
 
