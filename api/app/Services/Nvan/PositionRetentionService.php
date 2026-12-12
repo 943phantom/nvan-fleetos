@@ -56,18 +56,14 @@ class PositionRetentionService
             'max_keep' => $maxKeep,
         ];
 
-        if (!Schema::hasTable('positions')) {
+        if (!Schema::hasTable('positions') || !Schema::hasTable(self::LEDGER_TABLE)) {
             return $summary;
         }
 
         $summary['table_exists'] = true;
 
-        $hasLedger = Schema::hasTable(self::LEDGER_TABLE);
         $hasOrderUuid = Schema::hasColumn('positions', 'order_uuid');
-
-        $alreadyTruncated = $hasLedger
-            ? DB::table(self::LEDGER_TABLE)->pluck('scope_key')->flip()->all()
-            : [];
+        $alreadyTruncated = DB::table(self::LEDGER_TABLE)->pluck('scope_key')->flip()->all();
 
         $scopes = $hasOrderUuid
             ? $this->findOrderScopedGroups($threshold)
@@ -131,23 +127,21 @@ class PositionRetentionService
                     DB::table('positions')->whereIn('uuid', $chunk)->delete();
                 }
 
-                if ($hasLedger) {
-                    $now = now();
-                    DB::table(self::LEDGER_TABLE)->insert([
-                        'scope_key' => $scopeKey,
-                        'order_uuid' => $scope['order_uuid'],
-                        'subject_uuid' => $scope['subject_uuid'],
-                        'original_count' => $originalCount,
-                        'kept_count' => $keptCount,
-                        'deleted_count' => $deletedCount,
-                        'threshold' => $threshold,
-                        'bucket_seconds' => $bucketSeconds,
-                        'max_keep' => $maxKeep,
-                        'truncated_at' => $now,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                }
+                $now = now();
+                DB::table(self::LEDGER_TABLE)->insert([
+                    'scope_key' => $scopeKey,
+                    'order_uuid' => $scope['order_uuid'],
+                    'subject_uuid' => $scope['subject_uuid'],
+                    'original_count' => $originalCount,
+                    'kept_count' => $keptCount,
+                    'deleted_count' => $deletedCount,
+                    'threshold' => $threshold,
+                    'bucket_seconds' => $bucketSeconds,
+                    'max_keep' => $maxKeep,
+                    'truncated_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
             }
         }
 
