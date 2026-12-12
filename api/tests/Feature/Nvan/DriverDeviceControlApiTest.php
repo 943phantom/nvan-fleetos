@@ -19,6 +19,8 @@ class DriverDeviceControlApiTest extends TestCase
     {
         parent::setUp();
 
+        config(['app.key' => 'base64:' . base64_encode(str_repeat('n', 32))]);
+
         $this->withoutMiddleware(EnsureFleetbaseConfigured::class);
 
         Artisan::call('migrate', [
