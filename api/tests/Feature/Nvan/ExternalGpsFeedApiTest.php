@@ -76,6 +76,7 @@ class ExternalGpsFeedApiTest extends TestCase
             $table->string('company_uuid')->nullable();
             $table->string('subject_uuid')->nullable();
             $table->string('subject_type')->nullable();
+            $table->point('coordinates')->nullable();
             $table->decimal('speed', 8, 2)->nullable();
             $table->decimal('heading', 8, 2)->nullable();
             $table->timestamps();
@@ -125,6 +126,7 @@ class ExternalGpsFeedApiTest extends TestCase
                 ], 200),
                 'https://error.example.com/*' => Http::response('Server Error', 500),
                 'https://nonjson.example.com/*' => Http::response('not-json', 200),
+                'https://nonnumeric.example.com/*' => Http::response(['latitude' => 'bad', 'longitude' => 72.5], 200),
                 'https://badcoords.example.com/*' => Http::response(['latitude' => 999, 'longitude' => 72.5], 200),
                 'https://nomatch.example.com/*' => Http::response(['vehicles' => []], 200),
             ]);
@@ -173,6 +175,7 @@ class ExternalGpsFeedApiTest extends TestCase
             foreach ([
                 ['url' => 'https://error.example.com/gps', 'fmt' => 'GENERIC_JSON'],
                 ['url' => 'https://nonjson.example.com/gps', 'fmt' => 'GENERIC_JSON'],
+                ['url' => 'https://nonnumeric.example.com/gps', 'fmt' => 'GENERIC_JSON'],
                 ['url' => 'https://badcoords.example.com/gps', 'fmt' => 'GENERIC_JSON'],
                 ['url' => 'https://nomatch.example.com/gps', 'fmt' => 'FLEETOS_PARTNER'],
             ] as $case) {
@@ -188,6 +191,21 @@ class ExternalGpsFeedApiTest extends TestCase
                     ->assertJsonPath('ok', false);
             }
 
+            // 5b. Cover catch(Throwable) in syncFeed when stored URL becomes unsafe
+            $ssrfFeed = ExternalGpsFeed::query()->create([
+                'uuid' => (string) Str::uuid(),
+                'company_uuid' => $this->companyUuid,
+                'label' => 'Stored SSRF',
+                'target_id' => 'driver_ssrf',
+                'endpoint_url' => 'http://127.0.0.1/boom',
+                'auth_type' => 'NONE',
+                'format_type' => 'GENERIC_JSON',
+                'is_active' => false,
+            ]);
+            $this->postJson("/int/v1/nvan/external-gps-feeds/{$ssrfFeed->uuid}/sync")
+                ->assertStatus(422)
+                ->assertJsonPath('ok', false);
+
             // 6. Toggle, 404 guards, Artisan pollDueFeeds (due vs not-due)
             $this->postJson('/int/v1/nvan/external-gps-feeds/missing/sync')->assertStatus(404);
             $this->postJson('/int/v1/nvan/external-gps-feeds/missing/toggle')->assertStatus(404);
@@ -202,6 +220,7 @@ class ExternalGpsFeedApiTest extends TestCase
             ExternalGpsFeed::query()->where('uuid', $queryFeed)->update(['last_synced_at' => now()]);
             ExternalGpsFeed::query()->where('endpoint_url', 'like', 'https://error.example.com%')->update(['last_synced_at' => null]);
             ExternalGpsFeed::query()->where('endpoint_url', 'like', 'https://nonjson.example.com%')->update(['is_active' => false]);
+            ExternalGpsFeed::query()->where('endpoint_url', 'like', 'https://nonnumeric.example.com%')->update(['is_active' => false]);
             ExternalGpsFeed::query()->where('endpoint_url', 'like', 'https://badcoords.example.com%')->update(['is_active' => false]);
             ExternalGpsFeed::query()->where('endpoint_url', 'like', 'https://nomatch.example.com%')->update(['is_active' => false]);
 
@@ -241,6 +260,10 @@ class ExternalGpsFeedApiTest extends TestCase
 
             $this->postJson("/int/v1/nvan/external-gps-feeds/{$partnerFeed}/sync")->assertOk();
             $this->postJson("/int/v1/nvan/external-gps-feeds/{$feedUuid}/sync")->assertOk();
+
+            // 8b. Cover writeToCorePositions early return when positions table is absent
+            Schema::dropIfExists('positions');
+            $this->postJson("/int/v1/nvan/external-gps-feeds/{$partnerFeed}/sync")->assertOk();
 
             // 8. Delete feed
             $this->deleteJson("/int/v1/nvan/external-gps-feeds/{$feedUuid}")
