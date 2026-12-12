@@ -247,18 +247,16 @@ class ExternalGpsFeedApiTest extends TestCase
                 ->assertOk()
                 ->assertJsonPath('deleted', true);
 
-            // 9. Cover pollDueFeeds when table is missing
-            Schema::dropIfExists('nvan_external_gps_feeds');
-            $this->assertSame(
-                ['scanned' => 0, 'synced' => 0, 'succeeded' => 0, 'failed' => 0],
-                $service->pollDueFeeds()
-            );
-
-            // Restore migration for subsequent tests
-            Artisan::call('migrate', [
-                '--path' => 'database/migrations',
-                '--force' => true,
-            ]);
+            // 9. Cover pollDueFeeds when table is missing (rename safely so table survives for next run)
+            Schema::rename('nvan_external_gps_feeds', 'nvan_external_gps_feeds_tmp');
+            try {
+                $this->assertSame(
+                    ['scanned' => 0, 'synced' => 0, 'succeeded' => 0, 'failed' => 0],
+                    $service->pollDueFeeds()
+                );
+            } finally {
+                Schema::rename('nvan_external_gps_feeds_tmp', 'nvan_external_gps_feeds');
+            }
         } finally {
             Schema::dropIfExists('positions');
             if ($createdDrivers ?? false) {
