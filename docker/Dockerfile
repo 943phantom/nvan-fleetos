@@ -165,6 +165,10 @@ RUN --mount=type=bind,source=docker/scripts/patch-position-limit.php,target=/tmp
     /fleetbase/api/vendor/fleetbase/core-api/src/Traits/HasApiModelBehavior.php \
     /fleetbase/api/vendor/fleetbase/core-api/src/Traits/HasApiModelCache.php
 
+# Filter position created_at date ranges using IST (Asia/Kolkata) full-day bounds converted to UTC.
+RUN --mount=type=bind,source=docker/scripts/patch-position-ist-filter.php,target=/tmp/patch-position-ist-filter.php \
+  php /tmp/patch-position-ist-filter.php /fleetbase/api/vendor/fleetbase/fleetops-api/server/src/Http/Filter/PositionFilter.php
+
 # Install the extensions (api/extensions, a Composer project of its own; see api/extensions/README.md).
 # extensions-core-platform.php first describes the packages core just installed as fleetbase/core-platform,
 # so this installs only what the extensions add. Its own layer: changing core code does not reinstall them.
