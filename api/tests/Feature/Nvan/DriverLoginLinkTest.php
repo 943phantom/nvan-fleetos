@@ -127,6 +127,11 @@ class DriverLoginLinkTest extends TestCase
             $this->postJson('/int/v1/nvan/drivers/%20/login-link')
                 ->assertStatus(404);
 
+            // Request arriving via Console host (fleetos.9er.me) still generates API origin URL
+            $consoleOriginRes = $this->postJson('https://fleetos.9er.me/int/v1/nvan/drivers/driver_8734/login-link')
+                ->assertStatus(201);
+            $this->assertStringStartsWith('https://api-fleetos.9er.me/driver-join/nvl_', (string) $consoleOriginRes->json('data.web_url'));
+
             // Create single-use link
             $createRes = $this->postJson('/int/v1/nvan/drivers/driver_8734/login-link')
                 ->assertStatus(201)

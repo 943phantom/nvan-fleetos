@@ -23,7 +23,7 @@ class DriverLoginLinkController extends Controller
     {
         $companyUuid = $this->resolveCompanyUuid($request);
         $userUuid = $request->user()?->uuid ? (string) $request->user()->uuid : null;
-        $baseOrigin = $request->getSchemeAndHttpHost() ?: (string) config('app.url', 'https://api-fleetos.9er.me');
+        $baseOrigin = $this->resolvePublicApiOrigin($request);
 
         try {
             $result = $this->service->createLink($companyUuid, $driverUuid, $baseOrigin, $userUuid);
@@ -68,7 +68,7 @@ class DriverLoginLinkController extends Controller
             return response($html, 410)->header('Content-Type', 'text/html; charset=UTF-8');
         }
 
-        $origin = rtrim($request->getSchemeAndHttpHost() ?: (string) config('app.url', 'https://api-fleetos.9er.me'), '/');
+        $origin = $this->resolvePublicApiOrigin($request);
         $deepLink = 'flbnavigator://login?host=' . rawurlencode($origin) . '&token=' . rawurlencode($token);
         $safeDeepLink = htmlspecialchars($deepLink, ENT_QUOTES, 'UTF-8');
         $jsDeepLink = json_encode($deepLink, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
@@ -85,5 +85,15 @@ class DriverLoginLinkController extends Controller
             . '<script>window.location.href=' . $jsDeepLink . ';</script></body></html>';
 
         return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+    private function resolvePublicApiOrigin(Request $request): string
+    {
+        $origin = rtrim($request->getSchemeAndHttpHost() ?: (string) config('app.url', 'https://api-fleetos.9er.me'), '/');
+        if (strcasecmp($origin, 'https://fleetos.9er.me') === 0 || strcasecmp($origin, 'http://fleetos.9er.me') === 0) {
+            return 'https://api-fleetos.9er.me';
+        }
+
+        return $origin;
     }
 }
