@@ -49,6 +49,15 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                         ],
                     });
                 }
+                if (url === 'nvan/drivers/drv_1/login-link') {
+                    return Promise.resolve({
+                        status: 'ok',
+                        data: {
+                            web_url: 'https://api-fleetos.9er.me/driver-join/nvl_onetime123',
+                            whatsapp_url: 'https://wa.me/918058569448?text=Hi',
+                        },
+                    });
+                }
                 if (url === 'nvan/partner-tokens') {
                     if (mode === 'empty') {
                         return Promise.resolve({ tokens: null });
@@ -142,6 +151,15 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                 if (mode === 'post-error') {
                     return Promise.reject(new Error('post failed'));
                 }
+                if (url === 'nvan/drivers/drv_1/login-link') {
+                    return Promise.resolve({
+                        status: 'ok',
+                        data: {
+                            web_url: 'https://api-fleetos.9er.me/driver-join/nvl_onetime123',
+                            whatsapp_url: 'https://wa.me/918058569448?text=Hi',
+                        },
+                    });
+                }
                 if (url === 'nvan/partner-tokens') {
                     return Promise.resolve({
                         token: 'nvt_secret_token_value',
@@ -195,6 +213,10 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         assert.dom('[data-test-partner-token-row="tok_1"]').includesText('ACTIVE');
         assert.dom('[data-test-partner-token-row="tok_2"]').includesText('REVOKED');
         assert.dom('[data-test-legacy-partner-token-hint="tok_2"]').includesText('Legacy key');
+
+        await click('[data-test-whatsapp-login-btn="drv_1"]');
+        assert.dom('[data-test-login-link-url="drv_1"]').hasText('https://api-fleetos.9er.me/driver-join/nvl_onetime123');
+        assert.dom('[data-test-send-whatsapp-link="drv_1"]').hasAttribute('href', 'https://wa.me/918058569448?text=Hi');
 
         // Partner tracking token validation + prefill + create + copy + revoke
         await click('[data-test-create-partner-token-btn]');

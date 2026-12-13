@@ -4,6 +4,7 @@ use App\Http\Controllers\Nvan\BrokerageAndParcelController;
 use App\Http\Controllers\Nvan\ComplianceController;
 use App\Http\Controllers\Nvan\CustomerPortalController;
 use App\Http\Controllers\Nvan\DriverDeviceController;
+use App\Http\Controllers\Nvan\DriverLoginLinkController;
 use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\ExternalGpsFeedController;
@@ -60,6 +61,7 @@ Route::prefix('int/v1/nvan')
         Route::post('/fleet/driver-controls/{driverUuid}/reset-pin', [DriverDeviceController::class, 'resetPin']);
         Route::post('/fleet/driver-controls/{driverUuid}/location-sharing', [DriverDeviceController::class, 'toggleLocationSharing']);
         Route::post('/fleet/driver-controls/{driverUuid}/device-location-sharing', [DriverDeviceController::class, 'toggleDeviceLocationSharing']);
+        Route::post('/drivers/{driverUuid}/login-link', [DriverLoginLinkController::class, 'create']);
 
         // 3.3 Real-Time Telematics Pings & Indian Industrial Hub Geofences
         Route::get('/fleet/geofences', [FleetOpsController::class, 'listGeofences']);
@@ -187,4 +189,12 @@ Route::prefix('v1/partner-track')
         Route::get('/vehicles', [PartnerTrackingController::class, 'vehicles']);
         Route::get('/vehicles/{vehicleId}', [PartnerTrackingController::class, 'showVehicle']);
         Route::get('/embed', [PartnerTrackingController::class, 'embed']);
+    });
+
+// Single-use WhatsApp Driver Login Links (public redirector + atomic token consumer)
+Route::get('/driver-join/{token}', [DriverLoginLinkController::class, 'redirectPage']);
+Route::prefix('v1/nvan/driver-join')
+    ->middleware(['api', 'throttle:20,1'])
+    ->group(function () {
+        Route::post('/consume', [DriverLoginLinkController::class, 'consume']);
     });

@@ -12,6 +12,7 @@ export default class NvanDriverDeviceControlsComponent extends Component {
     @tracked externalGpsFeeds = [];
     @tracked isBusy = false;
     @tracked pinInputs = {};
+    @tracked loginLinksByDriver = {};
 
     // Partner Tracking Token creator (no manual curl needed)
     @tracked tokenLabel = '';
@@ -100,6 +101,24 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         this.tokenVehicleId = driver.driver_uuid;
         this.tokenLabel = `${driver.name} Live GPS`;
         this.tokenScope = 'VEHICLE';
+    }
+
+    @action async generateLoginLink(driver) {
+        this.isBusy = true;
+        try {
+            const response = await this.fetch.post(`nvan/drivers/${driver.driver_uuid}/login-link`, {});
+            if (response?.data) {
+                this.loginLinksByDriver = {
+                    ...this.loginLinksByDriver,
+                    [driver.driver_uuid]: response.data,
+                };
+                this.notifications.success(`One-time WhatsApp login link ready for ${driver.name}.`);
+            }
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
     }
 
     @action async createPartnerToken() {
