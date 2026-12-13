@@ -135,17 +135,15 @@ class DriverLoginLinkService
         }
 
         // Enable office location sharing by default and ensure control row exists.
-        $this->deviceControls->getOrCreateControl(
+        $control = $this->deviceControls->getOrCreateControl(
             $driver['uuid'],
             $driver['user_uuid'],
             $driver['company_uuid']
         );
-        DriverLocationControl::query()
-            ->where('driver_uuid', $driver['uuid'])
-            ->update([
-                'location_sharing_enabled' => true,
-                'location_control_updated_at' => CarbonImmutable::now(),
-            ]);
+        $control->fill([
+            'location_sharing_enabled' => true,
+            'updated_by' => 'magic_login_link',
+        ])->save();
 
         $plainToken = $this->issueBearerToken($driver);
 

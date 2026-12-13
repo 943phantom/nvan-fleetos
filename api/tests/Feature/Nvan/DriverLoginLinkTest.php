@@ -49,6 +49,23 @@ class DriverLoginLinkTest extends TestCase
         if ($hadDrivers) {
             Schema::rename('drivers', 'drivers_tmp_link');
         }
+        $hadUsers = Schema::hasTable('users');
+        if ($hadUsers) {
+            Schema::rename('users', 'users_tmp_link');
+        }
+
+        Schema::create('users', function ($table): void {
+            $table->id();
+            $table->uuid('uuid')->unique();
+            $table->uuid('company_uuid')->nullable();
+            $table->string('name')->nullable();
+            $table->string('phone')->nullable();
+            $table->string('email')->nullable();
+            $table->string('password')->nullable();
+            $table->string('type')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
 
         Schema::create('drivers', function ($table): void {
             $table->id();
@@ -148,6 +165,10 @@ class DriverLoginLinkTest extends TestCase
             Schema::dropIfExists('drivers');
             if ($hadDrivers) {
                 Schema::rename('drivers_tmp_link', 'drivers');
+            }
+            Schema::dropIfExists('users');
+            if ($hadUsers) {
+                Schema::rename('users_tmp_link', 'users');
             }
         }
     }
