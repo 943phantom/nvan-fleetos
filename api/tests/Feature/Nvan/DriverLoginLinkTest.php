@@ -140,7 +140,8 @@ class DriverLoginLinkTest extends TestCase
 
             $rawToken = basename($webUrl);
 
-            // Redirect landing page is active (200 HTML with flbnavigator://login)
+            // Redirect landing page is active (200 HTML with flbnavigator://login), bad prefix returns 410
+            $this->get('/driver-join/bad_prefix')->assertStatus(410);
             $this->get('/driver-join/' . $rawToken)
                 ->assertStatus(200)
                 ->assertSee('flbnavigator://login', false);
@@ -177,6 +178,21 @@ class DriverLoginLinkTest extends TestCase
             $this->get('/driver-join/' . $rawToken)
                 ->assertStatus(410)
                 ->assertSee('Link Already Used or Expired');
+
+            // Core driver without linked user_uuid still issues link and fallback token
+            DB::table('drivers')->insert([
+                'uuid' => 'drv_uuid_no_user',
+                'public_id' => 'driver_no_user',
+                'user_uuid' => null,
+                'company_uuid' => 'comp_link_1',
+                'name' => 'No User Driver',
+                'phone' => '+9180000',
+                'online' => 0,
+            ]);
+            $noUserRes = $this->postJson('/int/v1/nvan/drivers/driver_no_user/login-link')->assertStatus(201);
+            $this->postJson('/v1/nvan/driver-join/consume', [
+                'token' => basename((string) $noUserRes->json('data.web_url')),
+            ])->assertOk()->assertJsonPath('uuid', 'drv_uuid_no_user');
         } finally {
             Schema::dropIfExists('drivers');
             if ($hadDrivers) {
