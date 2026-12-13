@@ -189,10 +189,12 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('ENABLED');
         assert.dom('[data-test-driver-control-card="drv_1"]').includesText('+918058569448');
         assert.dom('[data-test-login-code="drv_1"]').hasText('449911');
+        assert.dom('[data-test-login-code-missing="drv_2"]').includesText('Not set');
         assert.dom('[data-test-location-off-code="drv_1"]').hasText('654321');
         assert.dom('[data-test-location-off-code="drv_2"]').hasText('112233');
         assert.dom('[data-test-partner-token-row="tok_1"]').includesText('ACTIVE');
         assert.dom('[data-test-partner-token-row="tok_2"]').includesText('REVOKED');
+        assert.dom('[data-test-legacy-partner-token-hint="tok_2"]').includesText('Legacy key');
 
         // Partner tracking token validation + prefill + create + copy + revoke
         await click('[data-test-create-partner-token-btn]');

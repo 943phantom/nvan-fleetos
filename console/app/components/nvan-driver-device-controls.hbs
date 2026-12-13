@@ -75,6 +75,14 @@
                                     {{driver.login_code}}
                                 </strong>
                             </div>
+                        {{else}}
+                            <div
+                                data-test-login-code-missing={{driver.driver_uuid}}
+                                class="inline-flex items-center gap-2 rounded-lg border border-zinc-700/70 bg-zinc-950 px-3 py-1.5"
+                            >
+                                <span class="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Login Code (No OTP)</span>
+                                <span class="text-xs font-medium text-zinc-500">Not set</span>
+                            </div>
                         {{/if}}
                         <button
                             type="button"
@@ -340,6 +348,13 @@
                                     >
                                         {{if (get this.revealedTokenUuids tok.uuid) "Hide Key" "Show Key"}}
                                     </button>
+                                {{else}}
+                                    <span
+                                        data-test-legacy-partner-token-hint={{tok.uuid}}
+                                        class="rounded border border-zinc-700/70 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-400"
+                                    >
+                                        Legacy key (re-issue to reveal)
+                                    </span>
                                 {{/if}}
                                 {{#if tok.is_active}}
                                     <button
