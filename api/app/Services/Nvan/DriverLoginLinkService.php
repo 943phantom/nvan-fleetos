@@ -148,11 +148,16 @@ class DriverLoginLinkService
         $plainToken = $this->issueBearerToken($driver);
 
         if (Schema::hasTable('drivers')) {
-            $updates = ['online' => 1];
+            $updates = [];
+            if (Schema::hasColumn('drivers', 'online')) {
+                $updates['online'] = 1;
+            }
             if (Schema::hasColumn('drivers', 'auth_token')) {
                 $updates['auth_token'] = $plainToken;
             }
-            DB::table('drivers')->where('uuid', $driver['uuid'])->update($updates);
+            if (!empty($updates)) {
+                DB::table('drivers')->where('uuid', $driver['uuid'])->update($updates);
+            }
         }
 
         return [

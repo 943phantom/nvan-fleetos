@@ -82,16 +82,17 @@ class DriverLoginLinkTest extends TestCase
         });
 
         try {
-            $driverUser = User::query()->create([
+            DB::table('users')->insert([
+                'uuid' => 'usr_drv_8734',
+                'company_uuid' => 'comp_link_1',
                 'name' => 'Driver 8734',
+                'phone' => '+9187340',
                 'email' => 'drv8734@nvan.in',
                 'password' => bcrypt('secret'),
                 'type' => 'driver',
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
-            $driverUser->uuid = 'usr_drv_8734';
-            $driverUser->phone = '+9187340';
-            $driverUser->company_uuid = 'comp_link_1';
-            $driverUser->save();
 
             DB::table('drivers')->insert([
                 'uuid' => 'drv_uuid_8734',
