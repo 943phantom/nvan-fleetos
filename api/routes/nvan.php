@@ -8,6 +8,7 @@ use App\Http\Controllers\Nvan\EnterpriseHardeningController;
 use App\Http\Controllers\Nvan\EximController;
 use App\Http\Controllers\Nvan\ExternalGpsFeedController;
 use App\Http\Controllers\Nvan\FleetOpsController;
+use App\Http\Controllers\Nvan\OrderPositionRetentionController;
 use App\Http\Controllers\Nvan\PartnerTrackingController;
 use App\Http\Controllers\Nvan\PodController;
 use App\Http\Controllers\Nvan\SaasController;
@@ -37,6 +38,11 @@ Route::prefix('int/v1/nvan')
         Route::post('/checklists/{id}/verify', [ComplianceController::class, 'verifyChecklist']);
         Route::get('/orders/{orderUuid}/dispatch-gate', [ComplianceController::class, 'dispatchGate']);
         Route::post('/orders/{orderUuid}/dispatch-gate/enforce', [ComplianceController::class, 'enforceOrderDispatch']);
+
+        // Per-trip GPS position retention controls (Keep past 15d / Delete now)
+        Route::get('/orders/{id}/position-retention', [OrderPositionRetentionController::class, 'show']);
+        Route::post('/orders/{id}/toggle-keep-positions', [OrderPositionRetentionController::class, 'toggleKeep']);
+        Route::delete('/orders/{id}/positions', [OrderPositionRetentionController::class, 'destroyPositions']);
 
         // 3.1 Vehicle & Equipment Master Registry + Compliance Alerts
         Route::get('/fleet/overview', [FleetOpsController::class, 'overview']);

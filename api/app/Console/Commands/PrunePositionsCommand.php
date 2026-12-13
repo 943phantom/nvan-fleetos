@@ -8,39 +8,36 @@ use Illuminate\Console\Command;
 class PrunePositionsCommand extends Command
 {
     protected $signature = 'nvan:prune-positions
-        {--threshold=2000 : Trigger one-time 2-minute downsampling when a trip exceeds this many rows}
-        {--bucket-seconds=120 : Time bucket window in seconds (default 120 = 2 minutes)}
-        {--max-keep=4000 : Maximum downsampled position points to retain per trip}
-        {--dry-run : Report how many positions would be deleted without deleting or recording truncation}';
+        {--keep-raw=4000 : Keep latest N raw points per subject before downsampling}
+        {--bucket-seconds=120 : Downsample bucket size in seconds for older points (default 120 = 2m)}
+        {--completed-days=15 : Delete completed trip positions older than N days unless kept}
+        {--dry-run : Report changes without deleting}';
 
-    protected $description = 'Downsample positions ONCE per trip above threshold to 1 point per 2 minutes (max 4,000 per trip).';
+    protected $description = 'Keep latest 4,000 raw position points per subject (1/2m for older) and delete completed trip positions after 15 days unless marked keep.';
 
     public function handle(PositionRetentionService $service): int
     {
-        $result = $service->prune(
-            (int) $this->option('threshold'),
+        $result = $service->run(
+            (int) $this->option('keep-raw'),
             (int) $this->option('bucket-seconds'),
-            (int) $this->option('max-keep'),
+            (int) $this->option('completed-days'),
             (bool) $this->option('dry-run'),
         );
 
         if (!$result['table_exists']) {
-            $this->warn('positions table does not exist; skipping retention.');
+            $this->warn('positions table does not exist; skipping.');
             return self::SUCCESS;
         }
 
         $mode = $result['dry_run'] ? 'DRY-RUN' : 'APPLIED';
         $this->info(sprintf(
-            '[%s] trips_scanned=%d trips_pruned=%d skipped_already_truncated=%d kept=%d deleted=%d (threshold=%d bucket=%ds max_keep=%d)',
+            '[%s] downsample_subjects=%d downsample_deleted=%d trips_scanned=%d trips_pruned=%d trip_points_deleted=%d',
             $mode,
-            $result['trips_scanned'],
-            $result['trips_pruned'],
-            $result['skipped_already_truncated'],
-            $result['kept'],
-            $result['deleted'],
-            $result['threshold'],
-            $result['bucket_seconds'],
-            $result['max_keep'],
+            $result['downsample_subjects_scanned'],
+            $result['downsample_deleted'],
+            $result['completed_trips_scanned'],
+            $result['completed_trips_pruned'],
+            $result['completed_trips_deleted_points'],
         ));
 
         return self::SUCCESS;
