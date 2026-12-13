@@ -98,9 +98,6 @@ class OrderPositionRetentionController extends Controller
      */
     private function decodeMeta(mixed $raw): array
     {
-        if (is_array($raw)) {
-            return $raw;
-        }
         if (is_string($raw) && trim($raw) !== '') {
             $decoded = json_decode($raw, true);
             if (is_array($decoded)) {

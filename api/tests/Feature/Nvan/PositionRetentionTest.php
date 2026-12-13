@@ -271,12 +271,64 @@ class PositionRetentionTest extends TestCase
                 ->assertJsonPath('keep_positions', false)
                 ->assertJsonPath('positions_count', 0);
 
+            DB::table('orders')->insert([
+                [
+                    'uuid' => (string) Str::uuid(),
+                    'public_id' => 'order_keep_false',
+                    'company_uuid' => $this->companyUuid,
+                    'status' => 'pending',
+                    'meta' => json_encode(['keep_positions' => false]),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'uuid' => (string) Str::uuid(),
+                    'public_id' => 'order_keep_no_dates',
+                    'company_uuid' => $this->companyUuid,
+                    'status' => 'pending',
+                    'meta' => json_encode(['keep_positions' => true]),
+                    'created_at' => null,
+                    'updated_at' => null,
+                ],
+            ]);
+
             $run = $svc->run(rawKeepLatest: 4000, bucketSeconds: 120, completedRetentionDays: 15, dryRun: false);
             $this->assertSame(1, $run['completed_trips_pruned']);
         } finally {
             Schema::dropIfExists('positions');
             if ($state['createdOrders']) {
                 Schema::dropIfExists('orders');
+            }
+        }
+    }
+
+    public function test_missing_orders_table_returns_gracefully(): void
+    {
+        $hadOrders = Schema::hasTable('orders');
+        if ($hadOrders) {
+            Schema::rename('orders', 'orders_tmp_retention');
+        }
+
+        Schema::dropIfExists('positions');
+        Schema::create('positions', function ($table) {
+            $table->id();
+            $table->uuid('uuid')->unique();
+            $table->uuid('order_uuid')->nullable();
+            $table->uuid('subject_uuid')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        try {
+            $this->getJson('/int/v1/nvan/orders/any-order/position-retention')->assertStatus(404);
+
+            $run = (new PositionRetentionService())->run(rawKeepLatest: 4000, bucketSeconds: 120, completedRetentionDays: 15, dryRun: true);
+            $this->assertTrue($run['table_exists']);
+            $this->assertSame(0, $run['completed_trips_pruned']);
+        } finally {
+            Schema::dropIfExists('positions');
+            if ($hadOrders) {
+                Schema::rename('orders_tmp_retention', 'orders');
             }
         }
     }
