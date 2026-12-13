@@ -205,6 +205,50 @@
         }
     }
 
+    function ensureSubheaderStyles() {
+        if (document.getElementById('fb-subheader-wrap-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'fb-subheader-wrap-styles';
+        style.textContent = `
+      @media (max-width: 1200px) {
+        .next-view-section-subheader {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          gap: 8px !important;
+          height: auto !important;
+          min-height: 57px !important;
+          max-height: none !important;
+          flex: 0 0 auto !important;
+          padding: 8px 16px 8px 20px !important;
+          overflow: visible !important;
+        }
+        .next-view-section-subheader .next-view-section-subheader-left {
+          flex: 0 1 auto !important;
+        }
+        .next-view-section-subheader .next-view-section-subheader-actions {
+          flex: 1 1 auto !important;
+          flex-wrap: wrap !important;
+          justify-content: flex-end !important;
+          min-width: 0 !important;
+          gap: 6px !important;
+          overflow: visible !important;
+        }
+        .next-view-section-subheader .next-view-section-subheader-actions > :not([hidden]) ~ :not([hidden]) {
+          margin-left: 0 !important;
+        }
+        .next-view-section-subheader .next-view-section-subheader-actions input.w-64 {
+          width: auto !important;
+          flex: 1 1 150px !important;
+          max-width: 256px !important;
+          min-width: 120px !important;
+        }
+      }
+    `;
+        document.head.appendChild(style);
+    }
+
     const origPush = history.pushState;
     history.pushState = function () {
         const r = origPush.apply(this, arguments);
@@ -218,6 +262,7 @@
         return r;
     };
     window.addEventListener('popstate', () => setTimeout(sync, 250));
+    ensureSubheaderStyles();
     setInterval(sync, 1200);
     sync();
 })();
