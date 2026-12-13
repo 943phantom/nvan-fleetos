@@ -107,13 +107,11 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         this.isBusy = true;
         try {
             const response = await this.fetch.post(`nvan/drivers/${driver.driver_uuid}/login-link`, {});
-            if (response?.data) {
-                this.loginLinksByDriver = {
-                    ...this.loginLinksByDriver,
-                    [driver.driver_uuid]: response.data,
-                };
-                this.notifications.success(`One-time WhatsApp login link ready for ${driver.name}.`);
-            }
+            this.loginLinksByDriver = {
+                ...this.loginLinksByDriver,
+                [driver.driver_uuid]: response.data,
+            };
+            this.notifications.success(`One-time WhatsApp login link ready for ${driver.name}.`);
         } catch (error) {
             this.notifications.serverError(error);
         } finally {
