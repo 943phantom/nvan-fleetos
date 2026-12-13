@@ -28,6 +28,7 @@ class PartnerTrackingApiTest extends TestCase
     {
         parent::setUp();
 
+        config(['app.key' => 'base64:' . base64_encode(str_repeat('p', 32))]);
         $this->withoutMiddleware(EnsureFleetbaseConfigured::class);
         Cache::flush();
         $this->ensureTables();
