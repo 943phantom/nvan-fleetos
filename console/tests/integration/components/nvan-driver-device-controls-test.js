@@ -308,7 +308,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-disable-device-location-btn="dev_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 17);
+        assert.strictEqual(posts.length, 18);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
@@ -329,10 +329,11 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-sync-feed-btn="feed_1"]');
         await click('[data-test-toggle-feed-btn="feed_1"]');
         await click('[data-test-delete-feed-btn="feed_1"]');
+        await click('[data-test-whatsapp-login-btn="drv_1"]');
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 13);
+        assert.strictEqual(errors.length, 14);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');
