@@ -170,6 +170,9 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                     });
                 }
                 if (mode === 'post-no-code') {
+                    if (url.endsWith('/login-link')) {
+                        return Promise.resolve({});
+                    }
                     return Promise.resolve({ data: {} });
                 }
                 return Promise.resolve({ data: { location_off_code: '482190' } });
@@ -314,6 +317,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         mode = 'post-no-code';
         await click('[data-test-reset-pin-btn="drv_1"]');
         await click('[data-test-generate-code-btn="drv_1"]');
+        await click('[data-test-whatsapp-login-btn="drv_1"]');
 
         // Cover error paths
         mode = 'post-error';
