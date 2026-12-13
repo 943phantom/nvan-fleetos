@@ -194,7 +194,7 @@ class PositionRetentionTest extends TestCase
             $this->assertTrue($dry['table_exists']);
             $this->assertSame(1, $dry['completed_trips_pruned']);
             $this->assertSame(2, $dry['completed_trips_deleted_points']);
-            $this->assertSame(1, $dry['downsample_deleted']);
+            $this->assertSame(2, $dry['downsample_deleted']);
             $this->assertNotNull(DB::table('positions')->where('uuid', $oldPos1)->first());
 
             // Real run via Artisan

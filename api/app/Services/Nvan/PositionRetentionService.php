@@ -176,6 +176,10 @@ class PositionRetentionService
      */
     public function deletePositionsForOrderUuid(string $orderUuid, bool $dryRun = false): int
     {
+        if (!Schema::hasTable('positions') || !Schema::hasTable('orders')) {
+            return 0;
+        }
+
         $order = DB::table('orders')
             ->where('uuid', $orderUuid)
             ->whereNull('deleted_at')
