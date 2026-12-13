@@ -53,6 +53,21 @@ class DriverLoginLinkTest extends TestCase
         if ($hadUsers) {
             Schema::rename('users', 'users_tmp_link');
         }
+        $hadPat = Schema::hasTable('personal_access_tokens');
+        if ($hadPat) {
+            Schema::rename('personal_access_tokens', 'pat_tmp_link');
+        }
+
+        Schema::create('personal_access_tokens', function ($table): void {
+            $table->id();
+            $table->morphs('tokenable');
+            $table->string('name');
+            $table->string('token', 64)->unique();
+            $table->text('abilities')->nullable();
+            $table->timestamp('last_used_at')->nullable();
+            $table->timestamp('expires_at')->nullable();
+            $table->timestamps();
+        });
 
         Schema::create('users', function ($table): void {
             $table->id();
@@ -170,6 +185,10 @@ class DriverLoginLinkTest extends TestCase
             Schema::dropIfExists('users');
             if ($hadUsers) {
                 Schema::rename('users_tmp_link', 'users');
+            }
+            Schema::dropIfExists('personal_access_tokens');
+            if ($hadPat) {
+                Schema::rename('pat_tmp_link', 'personal_access_tokens');
             }
         }
     }
