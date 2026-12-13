@@ -28,7 +28,8 @@ class PositionRetentionService
      *     downsample_deleted: int,
      *     completed_trips_scanned: int,
      *     completed_trips_pruned: int,
-     *     completed_trips_deleted_points: int
+     *     completed_trips_deleted_points: int,
+     *     unattached_deleted_points: int
      * }
      */
     public function run(
@@ -49,6 +50,7 @@ class PositionRetentionService
             'completed_trips_scanned' => 0,
             'completed_trips_pruned' => 0,
             'completed_trips_deleted_points' => 0,
+            'unattached_deleted_points' => 0,
         ];
 
         if (!Schema::hasTable('positions')) {
@@ -59,11 +61,10 @@ class PositionRetentionService
 
         $protectedWindows = $this->getProtectedWindows();
         $hasSoftDeletes = Schema::hasColumn('positions', 'deleted_at');
+        $cutoff = now()->subDays($completedRetentionDays);
 
         // 1. Delete completed trips' positions after 15 days (unless kept)
         if (Schema::hasTable('orders')) {
-            $cutoff = now()->subDays($completedRetentionDays);
-
             $orders = DB::table('orders')
                 ->where('status', 'completed')
                 ->whereNull('deleted_at')
@@ -108,7 +109,30 @@ class PositionRetentionService
             }
         }
 
-        // 2. Keep latest 4,000 raw points per subject; downsample everything older to 1 per 2 min
+        // 2. Delete unattached driver/vehicle positions older than 15 days (unless inside a kept trip window)
+        $unattachedQuery = DB::table('positions')
+            ->select(['uuid', 'subject_uuid', 'order_uuid', 'created_at'])
+            ->whereNull('order_uuid')
+            ->where('created_at', '<', $cutoff->toDateTimeString());
+        if ($hasSoftDeletes) {
+            $unattachedQuery->whereNull('deleted_at');
+        }
+        $unattachedRows = $unattachedQuery->get();
+        $unattachedToDelete = [];
+        foreach ($unattachedRows as $row) {
+            if ($this->isProtectedRow($row->subject_uuid, $row->order_uuid, (string) $row->created_at, $protectedWindows)) {
+                continue;
+            }
+            $unattachedToDelete[] = (string) $row->uuid;
+        }
+        $summary['unattached_deleted_points'] = count($unattachedToDelete);
+        if (!$dryRun && !empty($unattachedToDelete)) {
+            foreach (array_chunk($unattachedToDelete, self::DELETE_CHUNK_SIZE) as $chunk) {
+                DB::table('positions')->whereIn('uuid', $chunk)->delete();
+            }
+        }
+
+        // 3. Keep latest 4,000 raw points per subject; downsample everything older to 1 per 2 min
         $subjectsQuery = DB::table('positions')
             ->selectRaw('subject_uuid, COUNT(*) as total')
             ->groupBy('subject_uuid')

@@ -31,13 +31,14 @@ class PrunePositionsCommand extends Command
 
         $mode = $result['dry_run'] ? 'DRY-RUN' : 'APPLIED';
         $this->info(sprintf(
-            '[%s] downsample_subjects=%d downsample_deleted=%d trips_scanned=%d trips_pruned=%d trip_points_deleted=%d',
+            '[%s] downsample_subjects=%d downsample_deleted=%d trips_scanned=%d trips_pruned=%d trip_points_deleted=%d unattached_deleted=%d',
             $mode,
             $result['downsample_subjects_scanned'],
             $result['downsample_deleted'],
             $result['completed_trips_scanned'],
             $result['completed_trips_pruned'],
             $result['completed_trips_deleted_points'],
+            $result['unattached_deleted_points'],
         ));
 
         return self::SUCCESS;

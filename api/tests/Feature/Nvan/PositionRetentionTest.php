@@ -171,8 +171,11 @@ class PositionRetentionTest extends TestCase
             // Kept trip positions (same 2-minute bucket — MUST survive both 15d delete & 2m downsampling!)
             $keptPos1 = $this->insertPosition($drvUuid, $oldDate->copy()->subHours(9)->addSeconds(10)->toDateTimeString(), $keptOrder);
             $keptPos2 = $this->insertPosition($drvUuid, $oldDate->copy()->subHours(9)->addSeconds(40)->toDateTimeString(), $keptOrder);
-            // Unlinked position inside kept trip window
+            // Unlinked position inside kept trip window (MUST survive 15d unattached delete & downsampling)
             $keptWindowPos = $this->insertPosition($drvUuid, $oldDate->copy()->subHours(9)->addSeconds(70)->toDateTimeString(), null);
+
+            // Unlinked idle driver position older than 15 days (MUST be deleted by unattached 15d policy)
+            $oldIdlePos = $this->insertPosition($drvUuid, $oldDate->copy()->subDays(2)->toDateTimeString(), null);
 
             // Older subject points in same 2-minute bucket (should downsample to 1)
             $baseOlder = $now->copy()->subDays(2)->startOfHour();
@@ -194,17 +197,20 @@ class PositionRetentionTest extends TestCase
             $this->assertTrue($dry['table_exists']);
             $this->assertSame(1, $dry['completed_trips_pruned']);
             $this->assertSame(2, $dry['completed_trips_deleted_points']);
+            $this->assertSame(1, $dry['unattached_deleted_points']);
             $this->assertSame(2, $dry['downsample_deleted']);
             $this->assertNotNull(DB::table('positions')->where('uuid', $oldPos1)->first());
+            $this->assertNotNull(DB::table('positions')->where('uuid', $oldIdlePos)->first());
 
             // Real run via Artisan
             $this->artisan('nvan:prune-positions --keep-raw=2 --bucket-seconds=120 --completed-days=15')
                 ->expectsOutputToContain('[APPLIED]')
                 ->assertExitCode(0);
 
-            // Old completed trip deleted
+            // Old completed trip & old unattached driver position deleted
             $this->assertNull(DB::table('positions')->where('uuid', $oldPos1)->first());
             $this->assertNull(DB::table('positions')->where('uuid', $oldPos2)->first());
+            $this->assertNull(DB::table('positions')->where('uuid', $oldIdlePos)->first());
 
             // Kept trip + unlinked window row + latest raw + downsampled keeper all survive
             $this->assertNotNull(DB::table('positions')->where('uuid', $keptPos1)->first());
