@@ -314,6 +314,29 @@ class PartnerTrackingApiTest extends TestCase
         ])->assertStatus(201);
 
         $token = (string) $create->json('token');
+        $tokenUuid = (string) $create->json('record.uuid');
+        $tokenId = (int) $create->json('record.id');
+
+        // Office staff list decrypts secret_token + endpoints on demand, while legacy null token_encrypted returns null
+        PartnerTrackingToken::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'company_uuid' => $this->companyUuid,
+            'label' => 'Legacy Token Without Encrypted Copy',
+            'scope_type' => 'VEHICLE',
+            'vehicle_ids' => ['driver_gps_1'],
+            'token_prefix' => 'nvt_legacy00',
+            'token_hash' => hash('sha256', 'nvt_legacy000000000000000000000000000000000000'),
+            'token_encrypted' => null,
+            'is_active' => false,
+            'revoked_at' => CarbonImmutable::now(),
+        ]);
+
+        $listRes = $this->getJson('/int/v1/nvan/partner-tokens')->assertOk();
+        $foundNew = collect($listRes->json('tokens'))->firstWhere('uuid', $tokenUuid);
+        $this->assertNotNull($foundNew);
+        $this->assertSame($token, $foundNew['secret_token']);
+        $this->assertArrayNotHasKey('token_encrypted', $foundNew);
+        $this->assertStringContainsString($token, (string) $foundNew['endpoints']['embed']);
 
         $this->getJson('/v1/partner-track/vehicles?token=' . $token)
             ->assertOk()
@@ -324,11 +347,18 @@ class PartnerTrackingApiTest extends TestCase
             ->assertJsonPath('vehicles.1.lat', null);
 
         // Expire token and verify 401
-        PartnerTrackingToken::query()->where('uuid', $create->json('record.uuid'))->update([
+        PartnerTrackingToken::query()->where('uuid', $tokenUuid)->update([
             'expires_at' => CarbonImmutable::now()->subMinute(),
         ]);
 
         $this->getJson('/v1/partner-track/vehicles?token=' . $token)->assertStatus(401);
+
+        // Verify numeric ID revoke lookup + delete 404 + delete success
+        $this->postJson("/int/v1/nvan/partner-tokens/{$tokenId}/revoke")->assertOk();
+        $this->deleteJson('/int/v1/nvan/partner-tokens/missing-id')->assertStatus(404);
+        $this->deleteJson("/int/v1/nvan/partner-tokens/{$tokenUuid}")
+            ->assertOk()
+            ->assertJsonPath('deleted', true);
 
         // Also cover GeoJSON string fallback branch directly
         $svc = new \App\Services\Nvan\PartnerTrackingService();

@@ -136,6 +136,7 @@ Route::prefix('int/v1/nvan')
         Route::get('/partner-tokens', [PartnerTrackingController::class, 'index']);
         Route::post('/partner-tokens', [PartnerTrackingController::class, 'store']);
         Route::post('/partner-tokens/{id}/revoke', [PartnerTrackingController::class, 'revoke']);
+        Route::delete('/partner-tokens/{id}', [PartnerTrackingController::class, 'destroy']);
 
         // Inbound External GPS API Feed Connectors (External Vendor / FleetOS Partner -> FleetOS)
         Route::get('/external-gps-feeds', [ExternalGpsFeedController::class, 'index']);

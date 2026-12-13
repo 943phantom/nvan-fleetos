@@ -59,6 +59,11 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                                 uuid: 'tok_1',
                                 label: 'Customer A - Truck 1',
                                 token_prefix: 'nvt_abc12345',
+                                secret_token: 'nvt_abc12345_full_secret',
+                                endpoints: {
+                                    vehicles: 'https://api-fleetos.9er.me/v1/partner-track/vehicles',
+                                    embed: 'https://api-fleetos.9er.me/v1/partner-track/embed?token=nvt_abc12345_full_secret',
+                                },
                                 scope_type: 'VEHICLE',
                                 is_active: true,
                             },
@@ -66,6 +71,8 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
                                 uuid: 'tok_2',
                                 label: 'Old Token',
                                 token_prefix: 'nvt_old99999',
+                                secret_token: null,
+                                endpoints: null,
                                 scope_type: 'CONSIGNER',
                                 is_active: false,
                             },
@@ -235,7 +242,12 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
             }
         }
 
+        await click('[data-test-reveal-partner-token-btn="tok_1"]');
+        assert.dom('[data-test-revealed-token-value="tok_1"]').hasText('nvt_abc12345_full_secret');
+        await click('[data-test-copy-revealed-token-btn="tok_1"]');
+        await click('[data-test-reveal-partner-token-btn="tok_1"]');
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
+        await click('[data-test-delete-partner-token-btn="tok_2"]');
 
         // External GPS Feed connector: validation, GENERIC_JSON, FLEETOS_PARTNER, sync, toggle, delete
         assert.dom('[data-test-external-gps-row="feed_1"]').includesText('ACTIVE');
@@ -272,7 +284,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-disable-device-location-btn="dev_1"]');
         await click('[data-test-logout-device-btn="dev_1"]');
 
-        assert.strictEqual(posts.length, 16);
+        assert.strictEqual(posts.length, 17);
 
         // Cover response without location_off_code
         mode = 'post-no-code';
@@ -288,6 +300,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
         await click('[data-test-logout-device-btn="dev_1"]');
         await click('[data-test-create-partner-token-btn]');
         await click('[data-test-revoke-partner-token-btn="tok_1"]');
+        await click('[data-test-delete-partner-token-btn="tok_2"]');
         await click('[data-test-create-feed-btn]');
         await click('[data-test-sync-feed-btn="feed_1"]');
         await click('[data-test-toggle-feed-btn="feed_1"]');
@@ -295,7 +308,7 @@ module('Integration | Component | nvan-driver-device-controls', function (hooks)
 
         mode = 'error';
         await click('[data-test-load-device-controls-btn]');
-        assert.strictEqual(errors.length, 12);
+        assert.strictEqual(errors.length, 13);
 
         mode = 'empty';
         await click('[data-test-load-device-controls-btn]');

@@ -8,6 +8,7 @@ use App\Models\Nvan\PartnerTrackingToken;
 use App\Models\Nvan\TelemetryPing;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -43,6 +44,7 @@ class PartnerTrackingService
             'vehicle_ids' => $vehicleIds,
             'token_prefix' => substr($rawToken, 0, 12),
             'token_hash' => hash('sha256', $rawToken),
+            'token_encrypted' => Crypt::encryptString($rawToken),
             'is_active' => true,
             'expires_at' => $expiresAt,
             'created_by_uuid' => $createdByUuid,
@@ -63,6 +65,18 @@ class PartnerTrackingService
         Cache::forget("nvan:partner_track:{$token->uuid}:all");
 
         return $token;
+    }
+
+    /**
+     * Decrypt a stored partner tracking token for authenticated office staff.
+     */
+    public function decryptToken(PartnerTrackingToken $token): ?string
+    {
+        if (empty($token->token_encrypted)) {
+            return null;
+        }
+
+        return Crypt::decryptString((string) $token->token_encrypted);
     }
 
     public function resolveValidToken(string $rawToken): ?PartnerTrackingToken

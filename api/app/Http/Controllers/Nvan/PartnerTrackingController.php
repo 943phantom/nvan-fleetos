@@ -22,11 +22,23 @@ class PartnerTrackingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $companyUuid = $this->resolveCompanyUuid($request);
+        $baseUrl = rtrim((string) config('app.url', 'https://fleetos.9er.me'), '/');
 
         $tokens = PartnerTrackingToken::query()
             ->when($companyUuid !== null, static fn ($q) => $q->where('company_uuid', $companyUuid))
             ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->map(function (PartnerTrackingToken $token) use ($baseUrl): array {
+                $secret = $this->service->decryptToken($token);
+                $row = $token->toArray();
+                $row['secret_token'] = $secret;
+                $row['endpoints'] = $secret !== null ? [
+                    'vehicles' => "{$baseUrl}/v1/partner-track/vehicles",
+                    'embed' => "{$baseUrl}/v1/partner-track/embed?token={$secret}",
+                ] : null;
+
+                return $row;
+            });
 
         return response()->json([
             'tokens' => $tokens,
@@ -65,15 +77,7 @@ class PartnerTrackingController extends Controller
 
     public function revoke(Request $request, string $id): JsonResponse
     {
-        $companyUuid = $this->resolveCompanyUuid($request);
-
-        $token = PartnerTrackingToken::query()
-            ->when($companyUuid !== null, static fn ($q) => $q->where('company_uuid', $companyUuid))
-            ->where(static function ($q) use ($id): void {
-                $q->where('uuid', $id)->orWhere('id', $id);
-            })
-            ->first();
-
+        $token = $this->findToken($request, $id);
         if ($token === null) {
             return response()->json(['error' => 'Tracking token not found.'], 404);
         }
@@ -83,6 +87,36 @@ class PartnerTrackingController extends Controller
         return response()->json([
             'record' => $revoked,
         ]);
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $token = $this->findToken($request, $id);
+        if ($token === null) {
+            return response()->json(['error' => 'Tracking token not found.'], 404);
+        }
+
+        $token->delete();
+
+        return response()->json([
+            'deleted' => true,
+        ]);
+    }
+
+    private function findToken(Request $request, string $id): ?PartnerTrackingToken
+    {
+        $companyUuid = $this->resolveCompanyUuid($request);
+
+        return PartnerTrackingToken::query()
+            ->when($companyUuid !== null, static fn ($q) => $q->where('company_uuid', $companyUuid))
+            ->where(static function ($q) use ($id): void {
+                if (ctype_digit($id)) {
+                    $q->where('id', (int) $id);
+                } else {
+                    $q->where('uuid', $id);
+                }
+            })
+            ->first();
     }
 
     public function vehicles(Request $request): JsonResponse

@@ -17,6 +17,7 @@ class PartnerTrackingToken extends Model
         'vehicle_ids',
         'token_prefix',
         'token_hash',
+        'token_encrypted',
         'is_active',
         'expires_at',
         'last_used_at',
@@ -26,6 +27,7 @@ class PartnerTrackingToken extends Model
 
     protected $hidden = [
         'token_hash',
+        'token_encrypted',
     ];
 
     protected $casts = [

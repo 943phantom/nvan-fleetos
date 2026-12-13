@@ -20,6 +20,7 @@ export default class NvanDriverDeviceControlsComponent extends Component {
     @tracked tokenVehicleId = '';
     @tracked tokenExpiresAt = '';
     @tracked latestCreatedToken = null;
+    @tracked revealedTokenUuids = {};
 
     // Inbound External GPS API Feed creator (Vendor / FleetOS Partner -> FleetOS)
     @tracked feedLabel = '';
@@ -139,6 +140,26 @@ export default class NvanDriverDeviceControlsComponent extends Component {
         try {
             await this.fetch.post(`nvan/partner-tokens/${uuid}/revoke`, {});
             this.notifications.success('Tracking token revoked.');
+            await this.loadControls();
+        } catch (error) {
+            this.notifications.serverError(error);
+        } finally {
+            this.isBusy = false;
+        }
+    }
+
+    @action toggleRevealPartnerToken(uuid) {
+        this.revealedTokenUuids = {
+            ...this.revealedTokenUuids,
+            [uuid]: !this.revealedTokenUuids[uuid],
+        };
+    }
+
+    @action async deletePartnerToken(uuid) {
+        this.isBusy = true;
+        try {
+            await this.fetch.delete(`nvan/partner-tokens/${uuid}`);
+            this.notifications.success('Tracking token deleted.');
             await this.loadControls();
         } catch (error) {
             this.notifications.serverError(error);
