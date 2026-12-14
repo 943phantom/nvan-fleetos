@@ -60,7 +60,9 @@ class DriverLoginLinkTest extends TestCase
 
         Schema::create('personal_access_tokens', function ($table): void {
             $table->id();
-            $table->morphs('tokenable');
+            $table->string('tokenable_type');
+            $table->string('tokenable_id');
+            $table->index(['tokenable_type', 'tokenable_id']);
             $table->string('name');
             $table->string('token', 64)->unique();
             $table->text('abilities')->nullable();
@@ -169,6 +171,14 @@ class DriverLoginLinkTest extends TestCase
 
             $issuedToken = (string) $consumeRes->json('token');
             $this->assertNotSame('', $issuedToken);
+            $this->assertSame(
+                \Fleetbase\Models\User::class,
+                DB::table('personal_access_tokens')->where('name', 'drv_uuid_8734')->value('tokenable_type')
+            );
+            $this->assertSame(
+                'usr_drv_8734',
+                (string) DB::table('personal_access_tokens')->where('name', 'drv_uuid_8734')->value('tokenable_id')
+            );
             $this->assertSame(1, (int) DB::table('drivers')->where('uuid', 'drv_uuid_8734')->value('online'));
 
             $control = DriverLocationControl::query()->where('driver_uuid', 'drv_uuid_8734')->first();

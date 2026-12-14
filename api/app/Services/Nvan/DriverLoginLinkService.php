@@ -3,10 +3,9 @@
 namespace App\Services\Nvan;
 
 use App\Models\Nvan\Driver as NvanDriver;
-use App\Models\Nvan\DriverLocationControl;
 use App\Models\Nvan\DriverLoginLink;
-use App\Models\User;
 use Carbon\CarbonImmutable;
+use Fleetbase\Models\User as FleetbaseUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -180,7 +179,7 @@ class DriverLoginLinkService
     private function issueBearerToken(array $driver): string
     {
         if (!empty($driver['user_uuid']) && Schema::hasTable('users')) {
-            $user = User::query()->where('uuid', $driver['user_uuid'])->first();
+            $user = FleetbaseUser::query()->where('uuid', $driver['user_uuid'])->first();
             if ($user !== null) {
                 return $user->createToken($driver['uuid'])->plainTextToken;
             }
